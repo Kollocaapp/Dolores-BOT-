@@ -41,6 +41,10 @@ def people():
             "update public.profiles set role = 'user', portfolio_id = %s where user_id = %s",
             (portfolio, ids["user"]),
         )
+        # Un compte neuf est « pending » : le lecteur doit être promu explicitement.
+        conn.execute(
+            "update public.profiles set role = 'readonly' where user_id = %s", (ids["reader"],)
+        )
     yield {**ids, "portfolio": portfolio}
     with psycopg.connect(DB_URL, autocommit=True) as conn:
         targets = list(ids.values())
@@ -140,8 +144,8 @@ def test_admin_with_2fa_changes_roles_and_it_is_audited(people):
             "update public.profiles set role = 'user' where user_id = %s", (people["reader"],)
         ).rowcount
         audit = conn.execute(
-            "select actor, action, detail from public.audit_log where target = %s",
-            (people["reader"],),
+            "select actor, action, detail from public.audit_log where target = %s and actor = %s",
+            (people["reader"], people["admin"]),
         ).fetchall()
         return seen, updated, audit
 
@@ -179,17 +183,50 @@ def test_only_role_and_portfolio_columns_are_editable(people):
         )
 
 
-def test_new_account_gets_readonly_profile_automatically():
+def test_new_account_is_pending_and_sees_nothing():
     user_id = uuid.uuid4()
     with psycopg.connect(DB_URL, autocommit=True) as conn:
         conn.execute("insert into auth.users (id) values (%s)", (user_id,))
-        try:
+    try:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
             row = conn.execute(
                 "select role, portfolio_id from public.profiles where user_id = %s", (user_id,)
             ).fetchone()
-        finally:
+        assert row == ("pending", None)
+        # Même avec la 2FA validée : aucune donnée, pas même son propre profil.
+        assert as_visitor(count("system_info"), sub=user_id) == 0
+        assert as_visitor(count("profiles"), sub=user_id) == 0
+        with pytest.raises(DENIED):
+            as_visitor(insert_command("emergency_stop"), sub=user_id)
+    finally:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
             conn.execute("delete from auth.users where id = %s", (user_id,))
-    assert row == ("readonly", None)
+
+
+def test_admin_promotes_pending_account_and_it_can_then_read(people):
+    pending = uuid.uuid4()
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute("insert into auth.users (id) values (%s)", (pending,))
+    try:
+        assert as_visitor(count("system_info"), sub=pending) == 0
+        updated = as_visitor(
+            lambda c: (
+                c.execute(
+                    "update public.profiles set role = 'readonly' where user_id = %s", (pending,)
+                ).rowcount
+            ),
+            sub=people["admin"],
+        )
+        assert updated == 1
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute(
+                "update public.profiles set role = 'readonly' where user_id = %s", (pending,)
+            )
+        assert as_visitor(count("system_info"), sub=pending) >= 1
+    finally:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute("delete from public.audit_log where target = %s", (pending,))
+            conn.execute("delete from auth.users where id = %s", (pending,))
 
 
 # --- commandes du moteur (phase 6) -----------------------------------------------------------
