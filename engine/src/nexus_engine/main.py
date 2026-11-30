@@ -1,20 +1,29 @@
 """Point d'entrée du moteur.
 
-Phase 0 : la boucle ne fait qu'un contrôle de santé de la base à chaque itération.
-Aucune logique de marché ni de décision ici (phases 1 et suivantes).
+Commandes :
+- run (par défaut) : boucle d'itérations. Phase 1 : contrôle de santé de la base et
+  collecte des bougies. Aucune décision, aucun ordre (phases suivantes).
+- backfill : charge l'historique d'une paire pour le backtest.
+- backtest : exécute un backtest reproductible et l'enregistre en base.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import signal
+import sys
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+
+import psycopg
 
 from nexus_engine import __version__
 from nexus_engine.config import ConfigError, Settings
-from nexus_engine.db import check_database
+from nexus_engine.db import CONNECT_TIMEOUT_SECONDS, check_database
 from nexus_engine.logging_setup import configure_logging
 
 log = logging.getLogger("nexus_engine")
@@ -24,13 +33,24 @@ EXIT_UNHEALTHY = 1
 EXIT_CONFIG = 2
 
 
-def run_iteration(settings: Settings, check_db: Callable[[str], None]) -> bool:
-    """Exécute une itération. Retourne True si la base est saine."""
+def run_iteration(
+    settings: Settings,
+    check_db: Callable[[str], None],
+    collect: Callable[[], object] | None = None,
+) -> bool:
+    """Exécute une itération. Retourne True si la base est saine et la collecte terminée."""
     try:
         check_db(settings.database_url)
     except Exception as exc:
         log.error("base inaccessible", extra={"fields": {"error": type(exc).__name__}})
         return False
+    if collect is not None:
+        try:
+            collect()
+        except Exception as exc:
+            # Une collecte en échec ne doit jamais arrêter la boucle.
+            log.error("collecte en échec", extra={"fields": {"error": type(exc).__name__}})
+            return False
     log.info("itération terminée", extra={"fields": {"database": "ok"}})
     return True
 
@@ -40,6 +60,7 @@ def run(
     *,
     once: bool = False,
     check_db: Callable[[str], None] = check_database,
+    collect: Callable[[], object] | None = None,
     stop: threading.Event | None = None,
 ) -> int:
     stop = stop or threading.Event()
@@ -51,25 +72,155 @@ def run(
                 "env": settings.env,
                 "iteration_seconds": settings.iteration_seconds,
                 "simulation_only": settings.simulation_only,
+                "pairs": list(settings.pairs),
             }
         },
     )
 
-    healthy = run_iteration(settings, check_db)
+    healthy = run_iteration(settings, check_db, collect)
     if once:
         return EXIT_OK if healthy else EXIT_UNHEALTHY
 
     while not stop.wait(settings.iteration_seconds):
-        run_iteration(settings, check_db)
+        run_iteration(settings, check_db, collect)
 
     log.info("arrêt du moteur")
     return EXIT_OK
 
 
-def main(argv: list[str] | None = None) -> int:
+def _build_collector(settings: Settings):  # pragma: no cover - assemblage, testé en réel
+    from nexus_engine.market.collector import Collector
+    from nexus_engine.market.sources import (
+        CoinbaseClient,
+        CoinGeckoClient,
+        KrakenClient,
+        make_http_client,
+    )
+    from nexus_engine.repository import PostgresStore
+
+    http = make_http_client()
+    return Collector(
+        [CoinbaseClient(http), KrakenClient(http)],
+        PostgresStore(settings.database_url),
+        settings.pairs,
+        reference=CoinGeckoClient(http, settings.coingecko_api_key),
+        deviation_threshold_pct=settings.price_deviation_pct,
+    )
+
+
+def _decimal_arg(text: str) -> Decimal:
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError(f"nombre invalide : {text!r}") from None
+    if not value.is_finite():
+        raise argparse.ArgumentTypeError(f"nombre invalide : {text!r}")
+    return value
+
+
+def _period(args: argparse.Namespace, now: datetime) -> tuple[datetime, datetime]:
+    """Période la plus récente, terminée à la dernière limite d'intervalle."""
+    end_epoch = int(now.timestamp()) // args.interval * args.interval
+    end = datetime.fromtimestamp(end_epoch, tz=UTC)
+    depth = timedelta(hours=args.hours) if args.hours else timedelta(days=args.days)
+    return end - depth, end
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nexus-engine", description="Moteur NEXUS (simulation)")
     parser.add_argument("--once", action="store_true", help="une seule itération, puis sortie")
-    args = parser.parse_args(argv)
+    sub = parser.add_subparsers(dest="command")
+
+    run_p = sub.add_parser("run", help="boucle d'itérations (par défaut)")
+    run_p.add_argument("--once", action="store_true", help="une seule itération, puis sortie")
+
+    def series_args(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--pair", default="BTC/EUR")
+        p.add_argument("--interval", type=int, default=3600, help="secondes (défaut : 3600)")
+        p.add_argument("--days", type=int, default=90, help="profondeur d'historique en jours")
+        p.add_argument("--hours", type=int, default=None, help="profondeur en heures (prioritaire)")
+
+    backfill_p = sub.add_parser("backfill", help="charger l'historique (Coinbase)")
+    series_args(backfill_p)
+
+    bt = sub.add_parser("backtest", help="backtest reproductible")
+    series_args(bt)
+    bt.add_argument("--source", default="coinbase", choices=["coinbase", "kraken"])
+    bt.add_argument("--fast", type=int, default=20)
+    bt.add_argument("--slow", type=int, default=50)
+    bt.add_argument("--seeds", type=int, default=100, help="graines de la référence aléatoire")
+    bt.add_argument("--capital", type=_decimal_arg, default=Decimal("1000"))
+    bt.add_argument("--fee", type=_decimal_arg, default=Decimal("0.006"))
+    bt.add_argument("--slippage", type=_decimal_arg, default=Decimal("0.001"))
+    bt.add_argument("--position", type=_decimal_arg, default=Decimal("0.20"))
+    bt.add_argument("--stop-loss", type=_decimal_arg, default=Decimal("0.05"))
+    bt.add_argument("--no-save", action="store_true", help="ne pas enregistrer en base")
+    return parser
+
+
+def _cmd_backfill(settings: Settings, args: argparse.Namespace) -> int:
+    from nexus_engine.market.collector import backfill
+    from nexus_engine.market.sources import CoinbaseClient, SourceError, make_http_client
+    from nexus_engine.repository import PostgresStore
+
+    start, end = _period(args, datetime.now(UTC))
+    with make_http_client() as http:
+        try:
+            inserted, issues = backfill(
+                CoinbaseClient(http),
+                PostgresStore(settings.database_url),
+                args.pair,
+                args.interval,
+                start,
+                end,
+            )
+        except SourceError as exc:
+            log.error("historique en échec", extra={"fields": {"error": str(exc)}})
+            return EXIT_UNHEALTHY
+    log.info(
+        "historique chargé",
+        extra={"fields": {"pair": args.pair, "inserted": inserted, "issues": len(issues)}},
+    )
+    return EXIT_OK
+
+
+def _cmd_backtest(settings: Settings, args: argparse.Namespace) -> int:
+    from nexus_engine.backtest.report import run_backtest
+    from nexus_engine.backtest.simulation import SimulationParams
+    from nexus_engine.repository import insert_backtest_run, load_candles
+
+    try:
+        params = SimulationParams(
+            initial_capital=args.capital,
+            fee_rate=args.fee,
+            slippage_rate=args.slippage,
+            position_fraction=args.position,
+            stop_loss_pct=args.stop_loss,
+        )
+    except ValueError as exc:
+        log.error("paramètres invalides", extra={"fields": {"error": str(exc)}})
+        return EXIT_CONFIG
+
+    start, end = _period(args, datetime.now(UTC))
+    with psycopg.connect(settings.database_url, connect_timeout=CONNECT_TIMEOUT_SECONDS) as conn:
+        candles = load_candles(conn, args.source, args.pair, args.interval, start, end)
+        try:
+            report = run_backtest(
+                candles, fast=args.fast, slow=args.slow, params=params, random_seeds=args.seeds
+            )
+        except ValueError as exc:
+            log.error("backtest impossible", extra={"fields": {"error": str(exc)}})
+            return EXIT_UNHEALTHY
+        if not args.no_save:
+            report["id"] = insert_backtest_run(conn, report)
+
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    command = args.command or "run"
 
     try:
         settings = Settings.from_env()
@@ -78,7 +229,13 @@ def main(argv: list[str] | None = None) -> int:
         log.error("configuration invalide", extra={"fields": {"error": str(exc)}})
         return EXIT_CONFIG
 
-    configure_logging(settings.log_level)
+    # Commandes ponctuelles : journaux sur stderr, rapport seul sur stdout.
+    configure_logging(settings.log_level, stream=sys.stdout if command == "run" else sys.stderr)
+
+    if command == "backfill":
+        return _cmd_backfill(settings, args)
+    if command == "backtest":
+        return _cmd_backtest(settings, args)
 
     stop = threading.Event()
 
@@ -89,4 +246,5 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
-    return run(settings, once=args.once, stop=stop)
+    collector = _build_collector(settings)
+    return run(settings, once=args.once, collect=collector.collect_once, stop=stop)

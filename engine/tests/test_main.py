@@ -63,3 +63,42 @@ def test_json_formatter_includes_fields():
     assert payload["msg"] == "bonjour"
     assert payload["pair"] == "BTC/EUR"
     assert payload["level"] == "INFO"
+
+
+def test_collect_called_each_iteration():
+    calls = []
+    assert run(SETTINGS, once=True, check_db=ok_db, collect=lambda: calls.append(1)) == EXIT_OK
+    assert calls == [1]
+
+
+def test_collect_failure_reported_but_never_crashes():
+    def boom():
+        raise RuntimeError("source down")
+
+    assert run(SETTINGS, once=True, check_db=ok_db, collect=boom) == EXIT_UNHEALTHY
+
+
+def test_collect_skipped_when_database_down():
+    calls = []
+    run(SETTINGS, once=True, check_db=failing_db, collect=lambda: calls.append(1))
+    assert calls == []
+
+
+def test_backtest_invalid_params_return_config_error(monkeypatch):
+    monkeypatch.setenv("NEXUS_DATABASE_URL", "postgresql://u:p@h/db")
+    assert main(["backtest", "--stop-loss", "0"]) == EXIT_CONFIG
+
+
+def test_period_uses_hours_when_given_and_aligns_end():
+    from argparse import Namespace
+    from datetime import UTC, datetime, timedelta
+
+    from nexus_engine.main import _period
+
+    now = datetime(2026, 11, 30, 20, 17, 42, tzinfo=UTC)
+    start, end = _period(Namespace(interval=60, days=90, hours=3), now)
+    assert end == datetime(2026, 11, 30, 20, 17, tzinfo=UTC)
+    assert end - start == timedelta(hours=3)
+    start, end = _period(Namespace(interval=3600, days=2, hours=None), now)
+    assert end == datetime(2026, 11, 30, 20, tzinfo=UTC)
+    assert end - start == timedelta(days=2)

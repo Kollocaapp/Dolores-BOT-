@@ -53,7 +53,11 @@ services:
         condition: service_completed_successfully
     environment:
       NEXUS_ENV: local
-      NEXUS_DATABASE_URL: postgresql://${POSTGRES_USER:-nexus}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nexus}
+      # Base locale par défaut ; NEXUS_DATABASE_URL dans infra/.env pour viser Supabase.
+      NEXUS_DATABASE_URL: ${NEXUS_DATABASE_URL:-postgresql://${POSTGRES_USER:-nexus}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nexus}}
+      NEXUS_PAIRS: ${NEXUS_PAIRS:-BTC/EUR,ETH/EUR}
+      NEXUS_PRICE_DEVIATION_PCT: ${NEXUS_PRICE_DEVIATION_PCT:-1}
+      NEXUS_COINGECKO_API_KEY: ${NEXUS_COINGECKO_API_KEY:-}
       NEXUS_ITERATION_SECONDS: ${NEXUS_ITERATION_SECONDS:-60}
       NEXUS_LOG_LEVEL: ${NEXUS_LOG_LEVEL:-INFO}
       NEXUS_SIMULATION_ONLY: "true"

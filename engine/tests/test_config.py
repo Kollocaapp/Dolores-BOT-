@@ -54,3 +54,31 @@ def test_repr_never_exposes_database_url():
     s = Settings.from_env(VALID)
     assert "secret-pw" not in repr(s)
     assert "database_url" not in repr(s)
+
+
+def test_default_pairs():
+    assert Settings.from_env(VALID).pairs == ("BTC/EUR", "ETH/EUR")
+
+
+def test_pairs_parsed_normalized_and_deduplicated():
+    s = Settings.from_env({**VALID, "NEXUS_PAIRS": " eth/eur, BTC/EUR ,ETH/EUR"})
+    assert s.pairs == ("ETH/EUR", "BTC/EUR")
+
+
+@pytest.mark.parametrize("value", ["", "DOGE/EUR", "BTC/EUR,ETH/EUR,BTC/USD,ETH/USD"])
+def test_invalid_pairs_rejected(value):
+    with pytest.raises(ConfigError, match="NEXUS_PAIRS"):
+        Settings.from_env({**VALID, "NEXUS_PAIRS": value})
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc", "51", "NaN"])
+def test_invalid_deviation_threshold_rejected(value):
+    with pytest.raises(ConfigError, match="NEXUS_PRICE_DEVIATION_PCT"):
+        Settings.from_env({**VALID, "NEXUS_PRICE_DEVIATION_PCT": value})
+
+
+def test_coingecko_key_optional_and_hidden():
+    assert Settings.from_env(VALID).coingecko_api_key is None
+    s = Settings.from_env({**VALID, "NEXUS_COINGECKO_API_KEY": "cg-secret-123"})
+    assert s.coingecko_api_key == "cg-secret-123"
+    assert "cg-secret-123" not in repr(s)

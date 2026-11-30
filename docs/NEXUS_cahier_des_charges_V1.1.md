@@ -23,6 +23,7 @@ Date : 30 novembre 2026 · Remplace la V1.0 · Propriétaire : Andreas
 | 11 | L'activation des agents était un contrôle V1, mais la page « Agents intelligents » était en V2. | Activation dans les paramètres en V1 ; la page dédiée reste en V2. |
 | 12 | Un portefeuille « par utilisateur » et « deux portefeuilles » étaient décrits sans règle claire. | Un portefeuille par utilisateur. Signaux communs, paramètres propres à chaque portefeuille. |
 | 13 | Les phases n'avaient pas de critères mesurables pour la sécurité et la restauration. | Critères précisés en section 14. |
+| 14 | *(Phase 1)* CoinGecko était la source principale de bougies, mais son offre gratuite donne un prix agrégé, sans bougies d'une minute avec volume. | Bougies : Coinbase (principale) et Kraken (secours, 720 dernières bougies seulement). CoinGecko devient le prix de référence du contrôle croisé. |
 
 ---
 
@@ -48,7 +49,7 @@ Principes : fiabilité, sécurité, transparence, maîtrise des coûts. Le proje
 
 ### 2.1 Inclus en V1
 
-- Collecte des cours, volumes et bougies depuis CoinGecko (source principale) et Coinbase, Kraken (contrôle croisé).
+- Collecte des bougies (cours, volumes) depuis Coinbase (source principale) et Kraken (secours), avec contrôle croisé par le prix de référence CoinGecko.
 - 2 paires : **BTC/EUR** et **ETH/EUR** (à confirmer). Une 3e paire reste possible.
 - Backtest reproductible sur historique, comparé à buy & hold et à une stratégie aléatoire.
 - Deux portefeuilles fictifs (un par utilisateur), avec frais et glissement simulés.
@@ -124,15 +125,17 @@ Chaque agent a un rôle unique et des entrées/sorties définies. Les agents son
 
 | Source | Usage | Accès | Statut |
 |---|---|---|---|
-| CoinGecko | Source principale, prix, volumes, bougies | Clé API démo gratuite | Joignable (testé). Quotas à vérifier. |
-| Coinbase | Cours de contrôle croisé | Public, sans clé | Joignable (testé) |
-| Kraken | Cours de contrôle croisé | Public, sans clé | Joignable (testé) |
+| Coinbase | **Source principale des bougies** (1 min à 1 jour, historique long) | Public, sans clé | Utilisé (phase 1) |
+| Kraken | Bougies de secours et contrôle croisé (720 dernières bougies seulement) | Public, sans clé | Utilisé (phase 1) |
+| CoinGecko | Prix agrégé de référence pour le contrôle croisé | Sans clé ; clé démo gratuite facultative | Utilisé (phase 1). Quotas à surveiller. |
 | Binance | — | — | **Retirée** (HTTP 451 depuis l'environnement testé) |
 | TradingView | — | — | **Retiré** (pas d'API publique gratuite de données) |
 
 ### Données stockées
 - Prix, volume, horodatage, bougies (ouverture, plus haut, plus bas, clôture) par paire et par intervalle.
-- Intervalle de décision : 1 minute. Historique de backtest : au moins 1 heure (à valider).
+- Intervalle de décision : 1 minute. Backtest : bougies d'une heure sur 90 jours par défaut.
+- Les deux sources de bougies sont stockées ; le choix de la source (principale, ou secours si elle manque) se fait à la lecture.
+- Volume estimé : environ 5 800 lignes par jour pour 2 paires et 2 sources en bougies d'une minute (à surveiller face au quota gratuit de Supabase).
 - Le cache local limite les appels aux API.
 
 ### Règles de repli
@@ -357,7 +360,7 @@ Chaque phase a un critère de passage. **Une phase ne démarre qu'après validat
 | Phase | Contenu | Critère de passage |
 |---|---|---|
 | **0. Fondations** | Dépôt, arborescence, `.gitignore`, `.env.example`, CI (tests, gitleaks), projet Supabase vide, Docker de base | CI verte sur une pull request de test ; base accessible ; tests vides passent |
-| **1. Données et backtest** | Collecte CoinGecko, Coinbase, Kraken ; stockage ; contrôle qualité ; backtest d'une stratégie simple ; références buy & hold et aléatoire | Backtest reproductible (même résultat sur même snapshot) ; comparaison produite |
+| **1. Données et backtest** | Collecte Coinbase, Kraken, référence CoinGecko ; stockage ; contrôle qualité ; backtest d'une stratégie simple ; références buy & hold et aléatoire | Backtest reproductible (même résultat sur même snapshot) ; comparaison produite |
 | **2. Simulation** | Deux portefeuilles, frais, glissement, journal, boucle 60 s, idempotence | Un cycle complet tourne **7 jours** sans erreur ; 100 % des décisions journalisées |
 | **3. Comptes** | Supabase Auth, mot de passe 12 caractères, 2FA TOTP, rôles, RLS | Les deux utilisateurs se connectent avec 2FA ; tests RLS refusent les accès interdits |
 | **4. Panel minimal** | Pages V1 du panel, en local | Données affichées identiques au journal (test automatisé de cohérence) |
@@ -426,10 +429,10 @@ Pour chaque point, le **défaut proposé** permet de démarrer la phase 0 sans a
 | D1 | Nom du projet | NEXUS (provisoire) | — | **Ouvert** |
 | D2 | Paires en V1 | BTC/EUR, ETH/EUR | 1 | Proposé |
 | D3 | Devise de référence | EUR | 1 | Proposé |
-| D4 | Stratégie de référence testée en premier | À définir en phase 1 | 1 | **Ouvert** |
+| D4 | Stratégie de référence testée en premier | Croisement de moyennes mobiles 20/50 sur bougies d'une heure (point de départ, aucune optimisation) | 1 | Proposé |
 | D5 | Fréquence d'itération | 60 secondes | 2 | Proposé |
 | D6 | Paramètres de simulation (capital, frais, glissement, positions, stop-loss, perte max.) | Valeurs de la section 6 | 2 | Proposé |
-| D7 | Sources de données | CoinGecko + Coinbase + Kraken | 1 | Proposé |
+| D7 | Sources de données | Bougies Coinbase (principale) et Kraken (secours) ; prix de référence CoinGecko | 1 | Appliqué |
 | D8 | Matériel pour l'IA locale | Aucun : IA locale reportée | 10 | Proposé |
 | D9 | Grok | Reporté en V2 | — | Proposé |
 | D10 | Langue de l'interface | Français seul en V1 | 4 | Proposé |
