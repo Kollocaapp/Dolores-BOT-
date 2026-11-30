@@ -27,7 +27,7 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 /engine     Moteur Python (package nexus_engine : market/, backtest/, portfolio/, agents/, repository.py)
 /supabase   Migrations SQL, scripts d'application et de contrôle RLS
 /infra      Dockerfile, docker-compose local
-/web        Panel Next.js (lecture seule, 2FA obligatoire, clé publique uniquement)
+/web        Panel Next.js, PWA (lecture seule, 2FA obligatoire, clé publique uniquement)
 /docs       Cahier des charges, journal par phase
 ```
 
@@ -45,6 +45,7 @@ nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
 nexus-engine check                                    # configuration et base, rien d'autre
 nexus-engine stop | resume                            # arrêt d'urgence / relance (file commands)
 nexus-engine watchdog                                 # alerte si silence > 10 min
+nexus-engine vapid                                    # paire de clés des notifications push
 
 # Base locale (variables PG* ou DATABASE_URL) : shim Supabase d'abord, jamais sur le vrai projet
 psql "$NEXUS_DATABASE_URL" -f supabase/tests/supabase_shim.sql
