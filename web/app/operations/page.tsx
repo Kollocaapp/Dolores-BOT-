@@ -8,7 +8,7 @@ import { JOURNAL_LABELS, ORDER_LABELS, formatEuro, formatPrice, formatUtc } from
 async function load() {
   const [orders, explanations] = await Promise.all([
     fetchOrders(100),
-    fetchJournal(100, ["decision", "fill", "stop", "skip", "pause"]),
+    fetchJournal(100, ["decision", "veto", "fill", "stop", "skip", "pause"]),
   ]);
   return { orders, explanations };
 }
@@ -54,7 +54,7 @@ export default function OperationsPage() {
                   <Td>{o.pair}</Td>
                   <Td>{ORDER_LABELS.side[o.side]}</Td>
                   <Td>
-                    <Badge tone={o.status === "filled" ? "ok" : o.status === "cancelled" ? "neutral" : "warn"}>
+                    <Badge tone={o.status === "filled" ? "ok" : o.status === "pending" ? "warn" : "neutral"}>
                       {ORDER_LABELS.status[o.status]}
                     </Badge>
                   </Td>

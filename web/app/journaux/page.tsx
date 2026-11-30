@@ -10,6 +10,7 @@ import { JOURNAL_LABELS, formatUtc } from "@/lib/views";
 const FILTERS: Array<{ label: string; kinds: JournalKind[] | null }> = [
   { label: "Tout", kinds: null },
   { label: "Erreurs", kinds: ["error"] },
+  { label: "Refus du risque", kinds: ["veto"] },
   { label: "Pauses", kinds: ["pause"] },
   { label: "Démarrages", kinds: ["start"] },
 ];
