@@ -1,0 +1,192 @@
+"""Règles d'accès (RLS) et 2FA, vérifiées sur un vrai PostgreSQL.
+
+Nécessite le shim Supabase (supabase/tests/supabase_shim.sql) et les migrations.
+Chaque vérification s'exécute dans sa propre transaction, annulée à la fin, en jouant le
+rôle d'un visiteur : anonyme, connecté sans 2FA (aal1), connecté avec 2FA (aal2).
+"""
+
+import json
+import os
+import uuid
+
+import psycopg
+import pytest
+from psycopg import sql
+
+DB_URL = os.environ.get("NEXUS_TEST_DATABASE_URL")
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not DB_URL, reason="NEXUS_TEST_DATABASE_URL non défini"),
+]
+
+DENIED = psycopg.errors.InsufficientPrivilege
+
+
+@pytest.fixture
+def people():
+    """Crée un admin, un utilisateur, un lecteur et un portefeuille ; nettoie à la fin."""
+    ids = {name: uuid.uuid4() for name in ("admin", "user", "reader")}
+    portfolio = f"rls-{uuid.uuid4().hex[:8]}"
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute(
+            "insert into public.portfolios (id, initial_capital, cash) values (%s, 1000, 1000)",
+            (portfolio,),
+        )
+        for user_id in ids.values():
+            conn.execute("insert into auth.users (id) values (%s)", (user_id,))
+        conn.execute(
+            "update public.profiles set role = 'admin' where user_id = %s", (ids["admin"],)
+        )
+        conn.execute(
+            "update public.profiles set role = 'user', portfolio_id = %s where user_id = %s",
+            (portfolio, ids["user"]),
+        )
+    yield {**ids, "portfolio": portfolio}
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        targets = list(ids.values())
+        conn.execute("delete from public.audit_log where target = any(%s)", (targets,))
+        conn.execute("delete from auth.users where id = any(%s)", (targets,))  # profils en cascade
+        conn.execute("delete from public.portfolios where id = %s", (portfolio,))
+
+
+def as_visitor(callback, *, sub=None, aal="aal2", role="authenticated"):
+    """Exécute callback(conn) avec le rôle et le jeton donnés, puis annule tout."""
+    conn = psycopg.connect(DB_URL)
+    try:
+        conn.execute(sql.SQL("set local role {}").format(sql.Identifier(role)))
+        claims = {"role": role, "aal": aal}
+        if sub is not None:
+            claims["sub"] = str(sub)
+        conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
+        return callback(conn)
+    finally:
+        conn.rollback()
+        conn.close()
+
+
+def count(table):
+    return lambda conn: conn.execute(
+        sql.SQL("select count(*) from public.{}").format(sql.Identifier(table))
+    ).fetchone()[0]
+
+
+# --- lecture -----------------------------------------------------------------------------
+
+
+def test_anonymous_visitor_has_no_access_at_all():
+    with pytest.raises(DENIED):
+        as_visitor(count("system_info"), role="anon", aal="")
+    with pytest.raises(DENIED):
+        as_visitor(lambda c: c.execute("select public.app_role()").fetchone(), role="anon")
+
+
+def test_unknown_account_sees_nothing_even_with_2fa():
+    assert as_visitor(count("system_info"), sub=uuid.uuid4()) == 0
+
+
+def test_2fa_is_required_to_read(people):
+    assert as_visitor(count("system_info"), sub=people["reader"], aal="aal1") == 0
+    assert as_visitor(count("system_info"), sub=people["reader"], aal="aal2") >= 1
+
+
+@pytest.mark.parametrize("who", ["admin", "user", "reader"])
+def test_every_role_reads_the_same_engine_data(people, who):
+    visible = as_visitor(
+        lambda c: c.execute(
+            "select count(*) from public.portfolios where id = %s", (people["portfolio"],)
+        ).fetchone()[0],
+        sub=people[who],
+    )
+    assert visible == 1
+
+
+# --- écriture ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "insert into public.system_info (key, value) values ('x', 'y')",
+        "update public.portfolios set cash = 0",
+        "delete from public.journal",
+        "truncate public.candles",
+        "insert into public.audit_log (action) values ('faux')",
+    ],
+)
+def test_no_one_can_write_engine_tables(people, statement):
+    with pytest.raises(DENIED):
+        as_visitor(lambda c: c.execute(statement), sub=people["admin"])
+
+
+# --- profils et rôles ----------------------------------------------------------------------
+
+
+def test_user_sees_only_own_profile_and_cannot_promote_self(people):
+    def attempt(conn):
+        own = conn.execute("select count(*) from public.profiles").fetchone()[0]
+        updated = conn.execute(
+            "update public.profiles set role = 'admin' where user_id = %s", (people["reader"],)
+        ).rowcount
+        role = conn.execute("select public.app_role()").fetchone()[0]
+        return own, updated, role
+
+    assert as_visitor(attempt, sub=people["reader"]) == (1, 0, "readonly")
+
+
+def test_admin_with_2fa_changes_roles_and_it_is_audited(people):
+    def promote(conn):
+        seen = conn.execute("select count(*) from public.profiles").fetchone()[0]
+        updated = conn.execute(
+            "update public.profiles set role = 'user' where user_id = %s", (people["reader"],)
+        ).rowcount
+        audit = conn.execute(
+            "select actor, action, detail from public.audit_log where target = %s",
+            (people["reader"],),
+        ).fetchall()
+        return seen, updated, audit
+
+    seen, updated, audit = as_visitor(promote, sub=people["admin"])
+    assert seen >= 3
+    assert updated == 1
+    assert audit == [
+        (
+            people["admin"],
+            "profile_update",
+            {"role": ["readonly", "user"], "portfolio_id": [None, None]},
+        )
+    ]
+
+
+def test_admin_without_2fa_has_no_power(people):
+    def attempt(conn):
+        updated = conn.execute(
+            "update public.profiles set role = 'admin' where user_id = %s", (people["reader"],)
+        ).rowcount
+        audit = conn.execute("select count(*) from public.audit_log").fetchone()[0]
+        return updated, audit
+
+    assert as_visitor(attempt, sub=people["admin"], aal="aal1") == (0, 0)
+
+
+def test_only_role_and_portfolio_columns_are_editable(people):
+    with pytest.raises(DENIED):
+        as_visitor(
+            lambda c: c.execute(
+                "update public.profiles set user_id = %s where user_id = %s",
+                (uuid.uuid4(), people["reader"]),
+            ),
+            sub=people["admin"],
+        )
+
+
+def test_new_account_gets_readonly_profile_automatically():
+    user_id = uuid.uuid4()
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute("insert into auth.users (id) values (%s)", (user_id,))
+        try:
+            row = conn.execute(
+                "select role, portfolio_id from public.profiles where user_id = %s", (user_id,)
+            ).fetchone()
+        finally:
+            conn.execute("delete from auth.users where id = %s", (user_id,))
+    assert row == ("readonly", None)
