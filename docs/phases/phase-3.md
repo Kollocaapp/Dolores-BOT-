@@ -29,6 +29,7 @@
 | Visiteur non connecté | Rien (aucun droit) | Rien |
 | Connecté **sans** 2FA validée | Rien | Rien |
 | Connecté avec 2FA, sans profil | Rien | Rien |
+| Compte neuf (rôle `pending`), même avec 2FA | Rien, pas même son profil | Rien |
 | `readonly` ou `user` avec 2FA | Toutes les données du moteur, son propre profil | Rien |
 | `admin` avec 2FA | Tout, dont tous les profils et l'historique d'audit | Rôle et portefeuille des profils uniquement |
 | Moteur (propriétaire des tables) | Tout | Tout |
@@ -76,7 +77,7 @@ La 2FA s'activera depuis la page de connexion du panel (phase 4). D'ici là, les
 ## Choix effectués
 
 - **2FA imposée par la base** plutôt que par le panel seul.
-- **Rôle par défaut `readonly`** : un compte nouvellement créé ne peut rien faire tant qu'un admin ne l'a pas promu.
+- **Rôle par défaut `pending`** (depuis la migration `20261205090000`) : un compte nouvellement créé ne voit rien tant qu'un admin ne lui a pas attribué un rôle. Avant, le rôle par défaut était `readonly`, qui lit tout : avec les inscriptions publiques ouvertes, n'importe qui pouvait lire les données après avoir activé sa propre 2FA.
 - **Seules deux colonnes modifiables** (`role`, `portfolio_id`), et par un admin uniquement.
 - **`TRUNCATE` retiré explicitement** : il n'est pas filtré par la RLS.
 - **Pas d'adresse e-mail copiée dans `profiles`** : elle reste dans `auth.users`, pour limiter les données personnelles (RGPD).
