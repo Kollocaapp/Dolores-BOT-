@@ -13,12 +13,15 @@
 
 | Élément | Valeur |
 |---|---|
+| Adresse | https://nexus-panel-kolloca.vercel.app |
 | Projet | `nexus-panel`, équipe Vercel « Kolloca » |
 | Source | Dépôt `Kollocaapp/Dolores-BOT-`, dossier `web`, branche `main` |
 | Déploiement | Automatique à chaque envoi : `main` en production, les autres branches en aperçu |
 | Node | 22 (comme les tests) |
 | Variables | `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé publique « publishable »), production et aperçu |
 | Protection Vercel | Aperçus protégés par la connexion Vercel ; **production publique**, protégée par la connexion du panel (mot de passe, 2FA) et par les règles de la base |
+
+Vérifié en ligne : page de connexion affichée, en-têtes de sécurité présents, connexion avec de fausses informations refusée par Supabase (message générique, aucune erreur dans le navigateur).
 
 Aucune clé secrète n'est dans Vercel : ni le mot de passe de la base, ni la clé `service_role`.
 
