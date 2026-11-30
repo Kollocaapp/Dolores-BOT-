@@ -1,0 +1,113 @@
+"""Superviseur : une itération complète du moteur, et la lecture des commandes.
+
+Itération (toutes les 60 s) : collecte → System Agent (pause si anomalie) → NEXUS Core
+(achats seulement si le moteur est en marche) → Security Agent → battement de cœur.
+Commandes (toutes les 5 s) : lues et appliquées par EngineControl.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+from nexus_engine.monitoring.control import EngineControl
+from nexus_engine.monitoring.system_agent import SystemAgent
+
+log = logging.getLogger("nexus_engine.supervisor")
+
+
+class SupervisorStore(Protocol):
+    def latest_minute_times(
+        self, sources: Sequence[str], pairs: Sequence[str]
+    ) -> Mapping[tuple[str, str], datetime | None]: ...
+
+    def heartbeat(self, iterations: int, status: str, error: str | None = None) -> None: ...
+
+    def load_audit_since(self, last_id: int) -> list[tuple[int, str, dict[str, Any]]]: ...
+
+    def max_audit_id(self) -> int: ...
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class SecurityAgent:
+    """Security Agent (basique) : signale chaque changement de rôle ou de portefeuille."""
+
+    name = "security"
+
+    def __init__(self, store: SupervisorStore) -> None:
+        self.store = store
+        self.last_id = store.max_audit_id()  # pas d'alerte pour l'historique existant
+
+    def scan(self) -> list[str]:
+        messages = []
+        for audit_id, target, detail in self.store.load_audit_since(self.last_id):
+            self.last_id = max(self.last_id, audit_id)
+            role = detail.get("role", [None, None])
+            messages.append(
+                f"Changement de profil pour le compte {target[:8]} : rôle {role[0]} → {role[1]}."
+            )
+        return messages
+
+
+class Supervisor:
+    def __init__(
+        self,
+        *,
+        store: SupervisorStore,
+        collector: Any,
+        core: Any,
+        control: EngineControl,
+        system: SystemAgent,
+        security: SecurityAgent | None = None,
+        clock: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self.store = store
+        self.collector = collector
+        self.core = core
+        self.control = control
+        self.system = system
+        self.security = security
+        self.clock = clock
+        self.iterations = 0
+        self.consecutive_errors = 0
+
+    def iterate(self) -> None:
+        try:
+            report = self.collector.collect_once()
+            now = self.clock()
+            latest = self.store.latest_minute_times(self.system.sources, self.system.pairs)
+            findings = self.system.evaluate(report.issues, latest, now)
+            if findings:
+                self.control.halt("paused", "; ".join(f.reason for f in findings), "system")
+            step = self.core.step(now)
+            if self.security is not None:
+                for message in self.security.scan():
+                    self.control.alert("info", "security", message)
+        except Exception as exc:
+            self.consecutive_errors += 1
+            finding = self.system.repeated_errors(self.consecutive_errors)
+            if finding is not None:
+                try:
+                    self.control.halt("paused", finding.reason, "system")
+                except Exception:
+                    log.error("pause automatique impossible", extra={"fields": {"error": "db"}})
+            try:
+                self.store.heartbeat(self.iterations, "erreur", type(exc).__name__)
+            except Exception:
+                log.error("battement de cœur impossible", extra={"fields": {"error": "db"}})
+            raise
+        self.consecutive_errors = 0
+        self.iterations += 1
+        self.store.heartbeat(self.iterations, "ok")
+        log.info(
+            "itération du superviseur",
+            extra={"fields": {"state": self.control.state(), **step.as_dict()}},
+        )
+
+    def poll(self) -> int:
+        return self.control.process_commands()
