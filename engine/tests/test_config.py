@@ -1,3 +1,5 @@
+from decimal import Decimal as D
+
 import pytest
 
 from nexus_engine.config import ConfigError, Settings
@@ -82,3 +84,44 @@ def test_coingecko_key_optional_and_hidden():
     s = Settings.from_env({**VALID, "NEXUS_COINGECKO_API_KEY": "cg-secret-123"})
     assert s.coingecko_api_key == "cg-secret-123"
     assert "cg-secret-123" not in repr(s)
+
+
+def test_simulation_defaults_match_cahier():
+    s = Settings.from_env(VALID)
+    assert s.portfolios == ("utilisateur-1", "utilisateur-2")
+    assert s.capital == D("1000")
+    params = s.simulation_params()
+    assert params.fee_rate == D("0.006")
+    assert params.slippage_rate == D("0.001")
+    assert params.position_fraction == D("0.20")
+    assert params.stop_loss_pct == D("0.05")
+    assert (s.sma_fast, s.sma_slow, s.daily_loss_pct) == (20, 50, D("5"))
+
+
+def test_portfolio_ids_normalized_and_validated():
+    s = Settings.from_env({**VALID, "NEXUS_PORTFOLIOS": " Andreas, partenaire ,andreas"})
+    assert s.portfolios == ("andreas", "partenaire")
+    for bad in ("", "a", "trop-long-" + "x" * 40, "espace ici", "a,b,c,d,e,f"):
+        with pytest.raises(ConfigError, match="NEXUS_PORTFOLIOS"):
+            Settings.from_env({**VALID, "NEXUS_PORTFOLIOS": bad})
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("NEXUS_CAPITAL", "0"),
+        ("NEXUS_FEE_PCT", "9"),
+        ("NEXUS_POSITION_PCT", "150"),
+        ("NEXUS_STOP_LOSS_PCT", "0"),
+        ("NEXUS_DAILY_LOSS_PCT", "NaN"),
+        ("NEXUS_SMA_FAST", "0"),
+    ],
+)
+def test_simulation_bounds_enforced(name, value):
+    with pytest.raises(ConfigError, match=name):
+        Settings.from_env({**VALID, name: value})
+
+
+def test_sma_fast_must_be_below_slow():
+    with pytest.raises(ConfigError, match="NEXUS_SMA_FAST"):
+        Settings.from_env({**VALID, "NEXUS_SMA_FAST": "50", "NEXUS_SMA_SLOW": "50"})

@@ -24,7 +24,7 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 ## Structure
 
 ```
-/engine     Moteur Python (package nexus_engine : market/, backtest/, repository.py)
+/engine     Moteur Python (package nexus_engine : market/, backtest/, portfolio/, repository.py)
 /supabase   Migrations SQL, scripts d'application et de contrôle RLS
 /infra      Dockerfile, docker-compose local
 /web        Panel Next.js (à partir de la phase 4)
@@ -38,8 +38,8 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 cd engine && pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest
 
-# Données et backtest (NEXUS_DATABASE_URL requis)
-nexus-engine --once                                   # une itération : santé + collecte
+# Données, portefeuilles et backtest (NEXUS_DATABASE_URL requis)
+nexus-engine --once                                   # une itération : santé, collecte, portefeuilles
 nexus-engine backfill --pair BTC/EUR --interval 3600 --days 90
 nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
 
@@ -50,6 +50,12 @@ supabase/scripts/check_rls.sh
 # Pile complète
 cd infra && cp .env.example .env && docker compose up --build
 ```
+
+## Simulation
+
+- Décisions sur les heures terminées, exécution à l'ouverture de l'heure suivante.
+- Une pause (perte journalière) bloque les achats ; les ventes et stops restent actifs.
+- Chaque action (ordre, position, solde, journal) est une transaction unique : tout ou rien.
 
 ## Conventions
 

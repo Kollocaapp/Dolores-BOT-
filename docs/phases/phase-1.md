@@ -1,6 +1,6 @@
 # Phase 1 — Données et backtest
 
-**Date :** 30 novembre 2026 · **Statut :** livrée, en attente de validation (CI verte, puis workflows Supabase)
+**Date :** 30 novembre 2026 · **Statut :** validée (PR #2 fusionnée, migrations, collecte et backtest réussis sur Supabase)
 
 ## Critère de passage (cahier, section 14)
 
