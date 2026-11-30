@@ -51,6 +51,9 @@ psql "$NEXUS_DATABASE_URL" -f supabase/tests/supabase_shim.sql
 supabase/scripts/apply_migrations.sh
 supabase/scripts/check_rls.sh
 
+# Sauvegarde et restauration (jamais sur le vrai projet sans passer par les workflows)
+infra/scripts/backup.sh | restore.sh | verify_restore.sh
+
 # Panel
 cd web && npm ci && npm test && npm run build
 

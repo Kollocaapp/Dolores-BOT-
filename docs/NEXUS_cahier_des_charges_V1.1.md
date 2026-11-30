@@ -440,7 +440,7 @@ Pour chaque point, le **défaut proposé** permet de démarrer la phase 0 sans a
 | D11 | Conservation des données | Journaux 90 jours ; historique de marché conservé ; suppression de compte sur demande (conformité RGPD à vérifier) | 7 | **Ouvert** |
 | D12 | Hébergement du moteur | Oracle Cloud Always Free, région européenne | 8 | Proposé |
 | D13 | Canal d'alerte | Telegram | 6 | Proposé |
-| D14 | Fournisseur de stockage des sauvegardes | À choisir | 7 | **Ouvert** |
+| D14 | Fournisseur de stockage des sauvegardes | Artefacts GitHub chiffrés, 30 jours (gratuit, sans carte) | 7 | Appliqué |
 | D15 | Gestion des comptes Vercel, Supabase, Oracle, GitHub | Andreas (administrateur) | 0 | **Ouvert** |
 | D16 | Création du second compte utilisateur | Par l'administrateur, lien d'invitation 48 h | 3 | Proposé |
 

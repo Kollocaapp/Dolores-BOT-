@@ -1,0 +1,49 @@
+name: Sauvegarde quotidienne (Supabase)
+
+# Chaque jour : export chiffré de la base, conservé 30 jours comme artefact du dépôt privé.
+# Le chiffrement utilise le secret NEXUS_BACKUP_PASSPHRASE. SANS CETTE PHRASE, LES SAUVEGARDES
+# SONT ILLISIBLES : en garder une copie dans un gestionnaire de mots de passe.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Exporter et chiffrer la base
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXUS_DATABASE_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      NEXUS_BACKUP_PASSPHRASE: ${{ secrets.NEXUS_BACKUP_PASSPHRASE }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier les secrets
+        run: |
+          [ -n "$NEXUS_DATABASE_URL" ] || { echo "Secret NEXUS_SUPABASE_DB_URL absent." >&2; exit 1; }
+          [ ${#NEXUS_BACKUP_PASSPHRASE} -ge 20 ] || { echo "Secret NEXUS_BACKUP_PASSPHRASE absent ou trop court (20 caractères minimum)." >&2; exit 1; }
+
+      - name: Installer le client PostgreSQL 17 (au moins aussi récent que le serveur)
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+
+      - name: Sauvegarder
+        run: bash infra/scripts/backup.sh "nexus-backup.dump.enc"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-backup
+          path: nexus-backup.dump.enc
+          retention-days: 30
+          if-no-files-found: error
