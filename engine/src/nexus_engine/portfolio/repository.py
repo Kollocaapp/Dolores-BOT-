@@ -33,6 +33,7 @@ from nexus_engine.portfolio.model import (
     Order,
     Portfolio,
     Position,
+    Publish,
     UpdatePortfolio,
 )
 from nexus_engine.repository import PostgresStore, load_candles
@@ -116,6 +117,17 @@ class PostgresPortfolioStore(PostgresStore):
 
     # --- écritures ----------------------------------------------------------------------------
 
+    def price_at(self, source: str, pair: str, at: datetime) -> Decimal | None:
+        """Clôture de la dernière minute ouverte au plus tard à « at »."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "select close from public.candles where source = %s and pair = %s "
+                "and interval_s = 60 and open_time <= %s order by open_time desc limit 1",
+                (source, pair, at),
+            )
+            row = cur.fetchone()
+        return row[0] if row else None
+
     def ensure_portfolios(self, ids: Sequence[str], capital: Decimal) -> None:
         with self._connect() as conn, conn.cursor() as cur:
             for portfolio_id in ids:
@@ -180,11 +192,22 @@ def _apply(conn: psycopg.Connection[Any], op: Op) -> None:
             conn.execute(
                 """
                 insert into public.orders
-                  (order_key, portfolio_id, pair, side, decided_at, execute_at, status, reason)
-                values (%s, %s, %s, %s, %s, %s, 'pending', %s)
+                  (order_key, portfolio_id, pair, side, decided_at, execute_at, status, reason,
+                   risk_approved_at)
+                values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 on conflict (order_key) do nothing
                 """,
-                (o.order_key, o.portfolio_id, o.pair, o.side, o.decided_at, o.execute_at, o.reason),
+                (
+                    o.order_key,
+                    o.portfolio_id,
+                    o.pair,
+                    o.side,
+                    o.decided_at,
+                    o.execute_at,
+                    o.status,
+                    o.reason,
+                    o.risk_approved_at,
+                ),
             )
         case CancelOrder(order_key=key, reason=reason):
             conn.execute(
@@ -228,6 +251,13 @@ def _apply(conn: psycopg.Connection[Any], op: Op) -> None:
             _update_portfolio(conn, pid, fields)
         case Log(entry=entry):
             _insert_journal(conn, entry)
+        case Publish(message=m):
+            conn.execute(
+                "insert into public.agent_messages "
+                "(occurred_at, agent, kind, portfolio_id, pair, payload) "
+                "values (%s, %s, %s, %s, %s, %s)",
+                (m.occurred_at, m.agent, m.kind, m.portfolio_id, m.pair, Jsonb(m.payload)),
+            )
         case _:
             raise TypeError(f"opération inconnue : {type(op).__name__}")
 
@@ -321,8 +351,8 @@ def _insert_journal(conn: psycopg.Connection[Any], entry: JournalEntry) -> None:
 # --- lignes vers objets --------------------------------------------------------------------
 
 _PORTFOLIO_SELECT = (
-    "select id, initial_capital, cash, paused, pause_reason, day_start_date, day_start_equity "
-    "from public.portfolios"
+    "select id, initial_capital, cash, paused, pause_reason, day_start_date, day_start_equity, "
+    "created_at from public.portfolios"
 )
 _POSITION_SELECT = (
     "select id, portfolio_id, pair, status, quantity, entry_price, cost, entry_fee, stop_price, "
@@ -339,6 +369,7 @@ def _portfolio(row: Sequence[Any]) -> Portfolio:
         pause_reason=row[4],
         day_start_date=row[5],
         day_start_equity=row[6],
+        created_at=row[7],
     )
 
 
