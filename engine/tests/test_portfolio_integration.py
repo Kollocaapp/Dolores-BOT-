@@ -13,6 +13,7 @@ import psycopg
 import pytest
 
 from nexus_engine.portfolio.model import (
+    AgentMessage,
     CancelPending,
     CloseStop,
     Exit,
@@ -22,6 +23,7 @@ from nexus_engine.portfolio.model import (
     Log,
     Order,
     Position,
+    Publish,
     UpdatePortfolio,
 )
 from nexus_engine.portfolio.repository import PostgresPortfolioStore
@@ -45,6 +47,7 @@ def store():
     yield s, pid
     with psycopg.connect(DB_URL) as conn:
         conn.execute("delete from public.journal where portfolio_id = %s", (pid,))
+        conn.execute("delete from public.agent_messages where portfolio_id = %s", (pid,))
         conn.execute("delete from public.equity_snapshots where portfolio_id = %s", (pid,))
         conn.execute("delete from public.orders where portfolio_id = %s", (pid,))
         conn.execute("delete from public.positions where portfolio_id = %s", (pid,))
@@ -60,6 +63,7 @@ def _order(pid, key="k-1", side="buy"):
         decided_at=T0,
         execute_at=T0 + timedelta(hours=1),
         reason="test",
+        risk_approved_at=T0,
     )
 
 
@@ -190,3 +194,35 @@ def test_publish_parameters_upserts_system_info():
         ).fetchone()
         conn.execute("delete from public.system_info where key = 'param.test_key'")
     assert value == "2"
+
+
+def test_database_refuses_pending_order_without_risk_approval(store):
+    s, pid = store
+    from dataclasses import replace
+
+    unapproved = replace(_order(pid), risk_approved_at=None)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        s.commit([InsertOrder(unapproved)])
+    # Un refus du Risk Agent s'enregistre sans approbation, avec le statut « rejected ».
+    rejected = replace(_order(pid, "k-rejected"), risk_approved_at=None, status="rejected")
+    assert s.commit([InsertOrder(rejected)])
+    assert s.order_exists("k-rejected")
+    assert s.load_pending_orders(pid) == []
+
+
+def test_agent_messages_are_journaled_as_json(store):
+    s, pid = store
+    message = AgentMessage(T0, "risk", "review", {"approved": False, "checks": []}, pid, PAIR)
+    assert s.commit([Publish(message)])
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        row = conn.execute(
+            "select agent, kind, payload from public.agent_messages where portfolio_id = %s",
+            (pid,),
+        ).fetchone()
+        conn.execute("delete from public.agent_messages where portfolio_id = %s", (pid,))
+    assert row == ("risk", "review", {"approved": False, "checks": []})
+
+
+def test_veto_is_a_valid_journal_kind(store):
+    s, pid = store
+    assert s.commit([Log(JournalEntry(T0, "veto", "refus de test", pid))])

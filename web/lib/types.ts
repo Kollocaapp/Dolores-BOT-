@@ -43,14 +43,14 @@ export type Order = {
   side: "buy" | "sell";
   decided_at: string;
   execute_at: string;
-  status: "pending" | "filled" | "cancelled";
+  status: "pending" | "filled" | "cancelled" | "rejected";
   reason: string;
   fill_price: number | null;
   fee: number | null;
   filled_at: string | null;
 };
 
-export type JournalKind = "decision" | "fill" | "stop" | "skip" | "pause" | "start" | "error";
+export type JournalKind = "decision" | "fill" | "stop" | "skip" | "pause" | "start" | "error" | "veto";
 
 export type JournalEntry = {
   id: number;

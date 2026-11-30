@@ -12,11 +12,12 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-PENDING, FILLED, CANCELLED = "pending", "filled", "cancelled"
+PENDING, FILLED, CANCELLED, REJECTED = "pending", "filled", "cancelled", "rejected"
 OPEN, CLOSED = "open", "closed"
 BUY, SELL = "buy", "sell"
 REASON_SIGNAL, REASON_STOP = "signal", "stop_loss"
-JOURNAL_KINDS = ("decision", "fill", "stop", "skip", "pause", "start", "error")
+JOURNAL_KINDS = ("decision", "fill", "stop", "skip", "pause", "start", "error", "veto")
+AGENTS = ("core", "market", "strategy", "risk", "buy", "sell", "portfolio")
 PORTFOLIO_FIELDS = frozenset(
     {"cash", "paused", "pause_reason", "day_start_date", "day_start_equity"}
 )
@@ -31,6 +32,7 @@ class Portfolio:
     pause_reason: str | None = None
     day_start_date: date | None = None
     day_start_equity: Decimal | None = None
+    created_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,7 @@ class Order:
     execute_at: datetime
     reason: str
     status: str = PENDING
+    risk_approved_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,22 @@ class JournalEntry:
     def __post_init__(self) -> None:
         if self.kind not in JOURNAL_KINDS:
             raise ValueError(f"genre de journal inconnu : {self.kind}")
+
+
+@dataclass(frozen=True)
+class AgentMessage:
+    """Message structuré échangé entre agents, journalisé tel quel (JSON)."""
+
+    occurred_at: datetime
+    agent: str
+    kind: str
+    payload: dict[str, Any] = field(default_factory=dict)
+    portfolio_id: str | None = None
+    pair: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.agent not in AGENTS:
+            raise ValueError(f"agent inconnu : {self.agent}")
 
 
 # --- Opérations atomiques ----------------------------------------------------------------
@@ -147,6 +166,11 @@ class Log:
     entry: JournalEntry
 
 
+@dataclass(frozen=True)
+class Publish:
+    message: AgentMessage
+
+
 Op = (
     InsertOrder
     | CancelOrder
@@ -156,4 +180,5 @@ Op = (
     | CloseStop
     | UpdatePortfolio
     | Log
+    | Publish
 )

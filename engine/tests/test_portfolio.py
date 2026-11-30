@@ -18,6 +18,7 @@ from nexus_engine.portfolio.ledger import (
 from nexus_engine.portfolio.model import (
     CANCELLED,
     FILLED,
+    REJECTED,
     Exit,
     FillBuy,
     InsertOrder,
@@ -213,7 +214,7 @@ def test_sell_signal_closes_the_position():
     assert store.portfolios["u1"].cash == D("1000") + position.pnl
 
 
-def test_paused_portfolio_never_buys_and_is_paused_by_daily_loss():
+def test_paused_portfolio_never_buys_and_veto_is_explained():
     store, t = stop_scenario_store()
     store.portfolios["u1"] = Portfolio(
         id="u1",
@@ -225,8 +226,15 @@ def test_paused_portfolio_never_buys_and_is_paused_by_daily_loss():
     trader = trader_for(store)
     trader.step(t["decide"])
     assert store.portfolios["u1"].paused
-    assert "pause" in kinds(store)
-    assert store.orders == {}  # aucune décision d'achat pendant la pause
+    assert kinds(store) == ["pause", "veto"]
+    # Le signal d'achat est examiné puis refusé par le Risk Agent, avec son motif.
+    (order,) = store.orders.values()
+    assert order.status == REJECTED
+    assert "portefeuille en pause" in order.reason
+    assert store.positions == []
+    # Refus définitif enregistré une fois : aucune répétition aux itérations suivantes.
+    trader.step(t["decide"] + timedelta(minutes=1))
+    assert kinds(store) == ["pause", "veto"]
 
 
 def test_sells_and_stops_still_allowed_during_pause():
@@ -263,16 +271,17 @@ def test_pending_buy_cancelled_when_open_price_missing_for_an_hour():
     assert store.positions == []
 
 
-def test_insufficient_cash_cancels_the_buy():
+def test_insufficient_cash_is_vetoed_by_risk_agent():
     store, t = stop_scenario_store()
     store.portfolios["u1"] = Portfolio(id="u1", initial_capital=D("1000"), cash=D("5"))
     trader = trader_for(store)
     trader.step(t["decide"])
     trader.step(t["fill"])
     (order,) = store.orders.values()
-    assert order.status == CANCELLED
+    assert order.status == REJECTED  # refusé dès la proposition par le Risk Agent
     assert "capital insuffisant" in order.reason
     assert store.positions == []
+    assert kinds(store) == ["veto"]
 
 
 def test_commit_is_all_or_nothing():

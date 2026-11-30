@@ -75,7 +75,7 @@ describe("cohérence avec les données du moteur", () => {
   });
 
   it("chaque type de journal du moteur a un libellé", () => {
-    const engineKinds = ["decision", "fill", "stop", "skip", "pause", "start", "error"] as const;
+    const engineKinds = ["decision", "fill", "stop", "skip", "pause", "start", "error", "veto"] as const;
     for (const kind of engineKinds) expect(JOURNAL_LABELS[kind].label).toBeTruthy();
   });
 

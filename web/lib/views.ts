@@ -168,11 +168,12 @@ export const JOURNAL_LABELS: Record<JournalKind, { label: string; tone: Tone }> 
   pause: { label: "Pause", tone: "alert" },
   start: { label: "Démarrage", tone: "neutral" },
   error: { label: "Erreur", tone: "alert" },
+  veto: { label: "Refus du risque", tone: "warn" },
 };
 
 export const ORDER_LABELS = {
   side: { buy: "Achat", sell: "Vente" },
-  status: { pending: "En attente", filled: "Exécuté", cancelled: "Annulé" },
+  status: { pending: "En attente", filled: "Exécuté", cancelled: "Annulé", rejected: "Refusé" },
   exit: { signal: "Signal", stop_loss: "Stop-loss" },
 } as const;
 
