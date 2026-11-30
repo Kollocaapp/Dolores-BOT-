@@ -52,6 +52,9 @@ jobs:
           ruff check .
           ruff format --check .
 
+      - name: Simuler Supabase (rôles, schéma auth)
+        run: psql "$NEXUS_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/supabase_shim.sql
+
       - name: Appliquer les migrations
         run: bash supabase/scripts/apply_migrations.sh
 

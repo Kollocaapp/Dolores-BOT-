@@ -24,6 +24,7 @@ Date : 30 novembre 2026 · Remplace la V1.0 · Propriétaire : Andreas
 | 12 | Un portefeuille « par utilisateur » et « deux portefeuilles » étaient décrits sans règle claire. | Un portefeuille par utilisateur. Signaux communs, paramètres propres à chaque portefeuille. |
 | 13 | Les phases n'avaient pas de critères mesurables pour la sécurité et la restauration. | Critères précisés en section 14. |
 | 14 | *(Phase 1)* CoinGecko était la source principale de bougies, mais son offre gratuite donne un prix agrégé, sans bougies d'une minute avec volume. | Bougies : Coinbase (principale) et Kraken (secours, 720 dernières bougies seulement). CoinGecko devient le prix de référence du contrôle croisé. |
+| 15 | *(Phase 3)* Le critère « connexion et 2FA testés avec les deux utilisateurs » suppose une page de connexion, qui fait partie du panel (phase 4). | Phase 3 : 2FA imposée par la base (aucune lecture sans session `aal2`), rôles, règles d'accès testées automatiquement. Le test de connexion réelle des deux utilisateurs devient le premier critère de la phase 4. |
 
 ---
 
@@ -362,8 +363,8 @@ Chaque phase a un critère de passage. **Une phase ne démarre qu'après validat
 | **0. Fondations** | Dépôt, arborescence, `.gitignore`, `.env.example`, CI (tests, gitleaks), projet Supabase vide, Docker de base | CI verte sur une pull request de test ; base accessible ; tests vides passent |
 | **1. Données et backtest** | Collecte Coinbase, Kraken, référence CoinGecko ; stockage ; contrôle qualité ; backtest d'une stratégie simple ; références buy & hold et aléatoire | Backtest reproductible (même résultat sur même snapshot) ; comparaison produite |
 | **2. Simulation** | Deux portefeuilles, frais, glissement, journal, boucle 60 s, idempotence | Un cycle complet tourne **7 jours** sans erreur ; 100 % des décisions journalisées |
-| **3. Comptes** | Supabase Auth, mot de passe 12 caractères, 2FA TOTP, rôles, RLS | Les deux utilisateurs se connectent avec 2FA ; tests RLS refusent les accès interdits |
-| **4. Panel minimal** | Pages V1 du panel, en local | Données affichées identiques au journal (test automatisé de cohérence) |
+| **3. Comptes** | Supabase Auth, mot de passe 12 caractères, 2FA TOTP imposée par la base, rôles, RLS | Tests automatisés : sans 2FA ou sans compte, aucune donnée lisible ; aucune écriture possible ; rôles modifiables par un admin seulement, et tracés |
+| **4. Panel minimal** | Page de connexion avec 2FA, puis pages V1 du panel, en local | Les deux utilisateurs se connectent avec 2FA ; données affichées identiques au journal (test automatisé de cohérence) |
 | **5. Agents décisionnels** | NEXUS Core, Market, Strategy, Risk, Buy, Sell, Portfolio | Chaque décision est expliquée et journalisée ; test : aucun ordre hors chaîne Risk → Portfolio |
 | **6. Surveillance** | System Agent, Security Agent (basique), pause automatique, arrêt d'urgence (panel et serveur), alertes Telegram, watchdog | **Les 5 scénarios** de pause sont déclenchés en test ; arrêt d'urgence effectif en moins de 10 s |
 | **7. Sécurité et sauvegardes** | Scan `gitleaks`, export quotidien, test de restauration, limitation des requêtes | Restauration réussie sur une base de test ; aucun secret détecté |
