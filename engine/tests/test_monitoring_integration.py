@@ -65,3 +65,26 @@ def test_heartbeat_and_audit_cursor(store):
     assert seen is not None and datetime.now(UTC) - seen < timedelta(minutes=1)
     last = store.max_audit_id()
     assert store.load_audit_since(last) == []
+
+
+def test_push_subscriptions_are_read_and_expired_ones_deleted(store):
+    endpoint = "https://push.example.com/engine-test"
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        # Comme le moteur : propriétaire des tables. Un compte temporaire porte l'abonnement.
+        import uuid
+
+        uid = uuid.uuid4()
+        conn.execute("insert into auth.users (id) values (%s)", (uid,))
+        conn.execute(
+            "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) "
+            "values (%s, %s, %s, %s)",
+            (uid, endpoint, "p" * 87, "a" * 22),
+        )
+    try:
+        found = [s for s in store.load_push_subscriptions() if s.endpoint == endpoint]
+        assert found and found[0].p256dh == "p" * 87
+        store.delete_push_subscription(endpoint)
+        assert not [s for s in store.load_push_subscriptions() if s.endpoint == endpoint]
+    finally:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute("delete from auth.users where id = %s", (uid,))

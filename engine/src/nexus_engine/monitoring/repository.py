@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from nexus_engine.monitoring.control import Command
+from nexus_engine.monitoring.push import PushSubscription
 from nexus_engine.portfolio.repository import PostgresPortfolioStore
 
 STATE_KEY = "engine.state"
@@ -76,6 +77,17 @@ class PostgresEngineStore(PostgresPortfolioStore):
             cur.execute("select status, result from public.commands where id = %s", (command_id,))
             row = cur.fetchone()
         return (row[0], row[1]) if row else ("absent", None)
+
+    # --- abonnements push ---------------------------------------------------------------------
+
+    def load_push_subscriptions(self) -> list[PushSubscription]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("select endpoint, p256dh, auth from public.push_subscriptions order by id")
+            return [PushSubscription(*row) for row in cur.fetchall()]
+
+    def delete_push_subscription(self, endpoint: str) -> None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("delete from public.push_subscriptions where endpoint = %s", (endpoint,))
 
     # --- alertes ---------------------------------------------------------------------------
 

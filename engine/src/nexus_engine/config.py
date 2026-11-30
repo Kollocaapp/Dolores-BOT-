@@ -50,6 +50,8 @@ class Settings:
     sma_slow: int = 50
     telegram_bot_token: str | None = field(default=None, repr=False)
     telegram_chat_id: str | None = field(default=None, repr=False)
+    vapid_private_key: str | None = field(default=None, repr=False)
+    panel_url: str = "https://nexus-panel-kolloca.vercel.app"
 
     def simulation_params(self) -> SimulationParams:
         return SimulationParams(
@@ -134,6 +136,11 @@ class Settings:
                 "renseigner les deux, ou aucun"
             )
 
+        vapid_private_key = environ.get("NEXUS_VAPID_PRIVATE_KEY", "").strip() or None
+        panel_url = environ.get("NEXUS_PANEL_URL", "https://nexus-panel-kolloca.vercel.app").strip()
+        if not panel_url.startswith("https://"):
+            raise ConfigError("NEXUS_PANEL_URL doit commencer par https://")
+
         return cls(
             env=env,
             database_url=database_url,
@@ -154,6 +161,8 @@ class Settings:
             sma_slow=sma_slow,
             telegram_bot_token=telegram_bot_token,
             telegram_chat_id=telegram_chat_id,
+            vapid_private_key=vapid_private_key,
+            panel_url=panel_url,
         )
 
 
