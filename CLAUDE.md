@@ -24,7 +24,7 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 ## Structure
 
 ```
-/engine     Moteur Python (package nexus_engine)
+/engine     Moteur Python (package nexus_engine : market/, backtest/, repository.py)
 /supabase   Migrations SQL, scripts d'application et de contrôle RLS
 /infra      Dockerfile, docker-compose local
 /web        Panel Next.js (à partir de la phase 4)
@@ -37,6 +37,11 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 # Moteur
 cd engine && pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest
+
+# Données et backtest (NEXUS_DATABASE_URL requis)
+nexus-engine --once                                   # une itération : santé + collecte
+nexus-engine backfill --pair BTC/EUR --interval 3600 --days 90
+nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
 
 # Base locale (variables PG* ou DATABASE_URL)
 supabase/scripts/apply_migrations.sh
