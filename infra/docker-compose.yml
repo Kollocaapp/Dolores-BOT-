@@ -39,7 +39,11 @@ services:
     entrypoint:
       - bash
       - -c
-      - bash /supabase/scripts/apply_migrations.sh && bash /supabase/scripts/check_rls.sh
+      # Base locale uniquement : simule les rôles et le schéma auth de Supabase.
+      - >-
+        psql -v ON_ERROR_STOP=1 -q -f /supabase/tests/supabase_shim.sql
+        && bash /supabase/scripts/apply_migrations.sh
+        && bash /supabase/scripts/check_rls.sh
 
   engine:
     build:
