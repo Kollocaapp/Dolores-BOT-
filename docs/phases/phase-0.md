@@ -1,13 +1,13 @@
 # Phase 0 — Fondations
 
-**Date :** 30 novembre 2026 · **Statut :** livrée, en attente de validation (CI verte sur la pull request)
+**Date :** 30 novembre 2026 · **Statut :** validée. PR #1 fusionnée dans `main`, workflow Supabase vert sur le projet réel.
 
 ## Critère de passage (cahier, section 14)
 
 | Critère | Résultat |
 |---|---|
 | CI verte sur une pull request de test | À constater sur la pull request de cette phase |
-| Base accessible | Validé sur PostgreSQL 16 local. **À refaire sur Supabase** une fois le projet créé. |
+| Base accessible | Validé sur PostgreSQL 16 local **et** sur le projet Supabase `NEXUS-BOT` (workflow « Supabase (migrations et RLS) », run 46497561577 : migrations, RLS et connexion du moteur réussies). |
 | Tests passent | 28 tests, dont 3 d'intégration sur une vraie base |
 | Aucun secret détecté | `gitleaks` 8.21.2 : aucun secret dans l'historique ni dans les fichiers |
 
@@ -76,9 +76,8 @@ docker compose up --build
 
 ## Reste à faire de ton côté
 
-1. **Protéger `main`** dans les réglages du dépôt GitHub : pull request obligatoire, CI verte requise avant fusion.
-2. **Créer le projet Supabase** (région UE), puis fournir l'URL de connexion par un canal sécurisé pour valider « base accessible » sur Supabase.
-3. **Trancher D4** (stratégie de référence) avant la phase 1.
+1. **Protéger `main`** (impossible sur un compte gratuit, voir décisions) dans les réglages du dépôt GitHub : pull request obligatoire, CI verte requise avant fusion.
+2. **Trancher D4** (stratégie de référence) avant la phase 1.
 
 ## Suite
 
