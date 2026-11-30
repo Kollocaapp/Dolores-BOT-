@@ -1,0 +1,45 @@
+name: Supabase (migrations et RLS)
+
+# Lancé à la main uniquement : applique les migrations sur le projet Supabase réel.
+# Le secret NEXUS_SUPABASE_DB_URL (chaîne Session pooler, port 5432) est lu par GitHub,
+# jamais affiché dans les journaux.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Appliquer les migrations sur Supabase
+    runs-on: ubuntu-latest
+    env:
+      NEXUS_DATABASE_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      # Supabase exige TLS.
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le secret est défini
+        run: |
+          if [ -z "${NEXUS_DATABASE_URL}" ]; then
+            echo "Secret NEXUS_SUPABASE_DB_URL absent : l'ajouter dans Settings → Secrets → Actions." >&2
+            exit 1
+          fi
+          echo "Secret présent."
+
+      - name: Appliquer les migrations
+        run: bash supabase/scripts/apply_migrations.sh
+
+      - name: Vérifier la RLS
+        run: bash supabase/scripts/check_rls.sh
+
+      - name: Vérifier la connexion du moteur
+        working-directory: engine
+        run: |
+          pip install -q -e .
+          nexus-engine --once
