@@ -1,0 +1,62 @@
+# Pile locale NEXUS : base PostgreSQL, migrations, moteur.
+# Usage : cd infra && cp .env.example .env && docker compose up --build
+name: nexus
+
+x-pg-credentials: &pg-credentials
+  POSTGRES_USER: ${POSTGRES_USER:-nexus}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant, voir infra/.env.example}
+  POSTGRES_DB: ${POSTGRES_DB:-nexus}
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: *pg-credentials
+    # Exposée uniquement sur la machine locale.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: postgres:16
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-nexus}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-nexus}
+    volumes:
+      - ../supabase:/supabase:ro
+    entrypoint:
+      - bash
+      - -c
+      - bash /supabase/scripts/apply_migrations.sh && bash /supabase/scripts/check_rls.sh
+
+  engine:
+    build:
+      context: ../engine
+      dockerfile: ../infra/docker/engine.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NEXUS_ENV: local
+      NEXUS_DATABASE_URL: postgresql://${POSTGRES_USER:-nexus}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nexus}
+      NEXUS_ITERATION_SECONDS: ${NEXUS_ITERATION_SECONDS:-60}
+      NEXUS_LOG_LEVEL: ${NEXUS_LOG_LEVEL:-INFO}
+      NEXUS_SIMULATION_ONLY: "true"
+
+volumes:
+  pgdata:
