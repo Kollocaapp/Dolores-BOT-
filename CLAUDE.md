@@ -27,7 +27,7 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 /engine     Moteur Python (package nexus_engine : market/, backtest/, portfolio/, repository.py)
 /supabase   Migrations SQL, scripts d'application et de contrôle RLS
 /infra      Dockerfile, docker-compose local
-/web        Panel Next.js (à partir de la phase 4)
+/web        Panel Next.js (lecture seule, 2FA obligatoire, clé publique uniquement)
 /docs       Cahier des charges, journal par phase
 ```
 
@@ -47,6 +47,9 @@ nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
 psql "$NEXUS_DATABASE_URL" -f supabase/tests/supabase_shim.sql
 supabase/scripts/apply_migrations.sh
 supabase/scripts/check_rls.sh
+
+# Panel
+cd web && npm ci && npm test && npm run build
 
 # Pile complète
 cd infra && cp .env.example .env && docker compose up --build

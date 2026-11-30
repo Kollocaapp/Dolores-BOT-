@@ -102,3 +102,17 @@ def test_period_uses_hours_when_given_and_aligns_end():
     start, end = _period(Namespace(interval=3600, days=2, hours=None), now)
     assert end == datetime(2026, 11, 30, 20, tzinfo=UTC)
     assert end - start == timedelta(days=2)
+
+
+def test_engine_parameters_never_contain_secrets():
+    from nexus_engine.main import engine_parameters
+
+    s = Settings(
+        env="test",
+        database_url="postgresql://u:secret-pw@h/db",
+        coingecko_api_key="cg-secret",
+    )
+    values = engine_parameters(s)
+    assert values["param.capital"] == "1000"
+    assert values["param.sma"] == "20/50"
+    assert all("secret" not in v for v in values.values())

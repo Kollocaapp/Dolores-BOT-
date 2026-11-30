@@ -1,7 +1,24 @@
 # Panel NEXUS (`/web`)
 
-Le panel administrateur arrive en **phase 4**, après la mise en place des comptes et de la 2FA (phase 3).
+Panel de suivi de la simulation : Next.js 15, TypeScript, Tailwind CSS, Supabase.
 
-Stack prévue : Next.js, TypeScript, Tailwind CSS, shadcn/ui, Motion. Données lues dans Supabase (RLS, Realtime). Voir `docs/NEXUS_cahier_des_charges_V1.1.md`, section 8.
+- **Connexion obligatoire avec 2FA** (application d'authentification). La base refuse toute lecture sans 2FA validée : le panel ne fait qu'afficher ce que la RLS autorise.
+- **Lecture seule** : aucune page ne modifie les données (les commandes du moteur arrivent en phase 6).
+- Pages : tableau de bord, marché, portefeuilles, opérations, état du système, journaux, sécurité, paramètres. Rafraîchissement toutes les 30 secondes.
 
-Ce dossier reste volontairement vide en phase 0.
+## Lancer en local
+
+```bash
+cp .env.example .env.local   # URL du projet et clé publique « anon »
+npm ci
+npm run dev                  # http://localhost:3000
+```
+
+## Vérifications
+
+```bash
+npm test          # tests de cohérence des valeurs affichées
+npm run build     # construction de production, avec vérification des types
+```
+
+Ne jamais mettre la clé `service_role` (ou `secret`) dans le panel : elle contourne la RLS.
