@@ -89,6 +89,24 @@ def run(
     return EXIT_OK
 
 
+def engine_parameters(settings: Settings) -> dict[str, str]:
+    """Paramètres publiés dans system_info pour le panel. Aucun secret."""
+    return {
+        "engine.version": __version__,
+        "param.pairs": ",".join(settings.pairs),
+        "param.portfolios": ",".join(settings.portfolios),
+        "param.iteration_seconds": str(settings.iteration_seconds),
+        "param.capital": str(settings.capital),
+        "param.fee_pct": str(settings.fee_pct),
+        "param.slippage_pct": str(settings.slippage_pct),
+        "param.position_pct": str(settings.position_pct),
+        "param.stop_loss_pct": str(settings.stop_loss_pct),
+        "param.daily_loss_pct": str(settings.daily_loss_pct),
+        "param.sma": f"{settings.sma_fast}/{settings.sma_slow}",
+        "param.price_deviation_pct": str(settings.price_deviation_pct),
+    }
+
+
 def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no cover - assemblage
     """Assemble une itération : collecte, décisions des portefeuilles, battement de cœur."""
     from nexus_engine.market.aggregate import floor_hour
@@ -106,6 +124,7 @@ def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no co
     http = make_http_client()
     store = PostgresPortfolioStore(settings.database_url)
     store.ensure_portfolios(settings.portfolios, settings.capital)
+    store.publish_parameters(engine_parameters(settings))
 
     # Préchauffage : il faut assez de minutes pour calculer les heures des moyennes.
     now = datetime.now(UTC)

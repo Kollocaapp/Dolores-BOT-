@@ -144,6 +144,16 @@ class PostgresPortfolioStore(PostgresStore):
                 (portfolio_id, at, cash, equity),
             )
 
+    def publish_parameters(self, values: dict[str, str]) -> None:
+        """Expose les paramètres réellement utilisés par le moteur (lus par le panel)."""
+        with self._connect() as conn, conn.cursor() as cur:
+            for key, value in sorted(values.items()):
+                cur.execute(
+                    "insert into public.system_info (key, value) values (%s, %s) "
+                    "on conflict (key) do update set value = excluded.value, updated_at = now()",
+                    (key, value),
+                )
+
     def heartbeat(self, iterations: int, status: str, error: str | None = None) -> None:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(

@@ -178,3 +178,15 @@ def test_heartbeat_upserts_single_row():
             "where engine_id = 'nexus-engine'"
         ).fetchone()
     assert row == (2, "erreur", "OperationalError")
+
+
+def test_publish_parameters_upserts_system_info():
+    s = PostgresPortfolioStore(DB_URL)
+    s.publish_parameters({"param.test_key": "1"})
+    s.publish_parameters({"param.test_key": "2"})
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        (value,) = conn.execute(
+            "select value from public.system_info where key = 'param.test_key'"
+        ).fetchone()
+        conn.execute("delete from public.system_info where key = 'param.test_key'")
+    assert value == "2"
