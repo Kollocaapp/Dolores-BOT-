@@ -9,6 +9,7 @@ import {
   formatEuro,
   formatPct,
   formatUtc,
+  engineState,
   latestSnapshots,
   openPositionView,
   parameterRows,
@@ -118,6 +119,19 @@ describe("seuils du cahier", () => {
 
   it("heure de clôture d'une bougie", () => {
     expect(closeTime("2026-11-30T11:58:00.000Z", 60)).toBe("2026-11-30T11:59:00.000Z");
+  });
+});
+
+describe("pilotage", () => {
+  it("état du moteur lu tel que publié par le moteur", () => {
+    const at = "2026-11-30T10:00:00Z";
+    expect(engineState([]).state).toBe("running");
+    const stopped = engineState([
+      { key: "engine.state", value: "stopped", updated_at: at },
+      { key: "engine.state_reason", value: "arrêt d'urgence demandé", updated_at: at },
+    ]);
+    expect(stopped).toMatchObject({ label: "Arrêt d'urgence", tone: "alert", reason: "arrêt d'urgence demandé" });
+    expect(engineState([{ key: "engine.state", value: "paused", updated_at: at }]).tone).toBe("warn");
   });
 });
 

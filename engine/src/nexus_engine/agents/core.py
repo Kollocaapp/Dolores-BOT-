@@ -12,7 +12,7 @@ Puis, une fois par heure, la comparaison du Strategy Agent.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -23,7 +23,7 @@ from nexus_engine.agents.orders import BuyAgent, SellAgent
 from nexus_engine.agents.portfolio_agent import PortfolioAgent
 from nexus_engine.agents.risk import MAX_DATA_AGE_S, RiskAgent, RiskContext
 from nexus_engine.agents.strategy import StrategyAgent
-from nexus_engine.backtest.simulation import HOLD, SimulationParams
+from nexus_engine.backtest.simulation import BUY, HOLD, SimulationParams
 from nexus_engine.market.aggregate import MarketView, build_view, floor_hour, floor_minute
 from nexus_engine.market.models import Candle
 from nexus_engine.portfolio.ledger import equity_of
@@ -98,6 +98,7 @@ class NexusCore:
         daily_loss_pct: Decimal,
         source: str = "coinbase",
         max_data_age_s: int = MAX_DATA_AGE_S,
+        trading_allowed: Callable[[], bool] | None = None,
     ) -> None:
         if not Decimal("0") < daily_loss_pct < 100:
             raise ValueError("la perte journalière maximale doit être entre 0 et 100 %")
@@ -111,6 +112,9 @@ class NexusCore:
         self.sell = SellAgent()
         self.risk = RiskAgent(params, daily_loss_pct, max_data_age_s)
         self.portfolio = PortfolioAgent(store, params, self.risk)
+        # Moteur en pause ou arrêté : aucun achat. Vérifié avant chaque achat, pour qu'un
+        # arrêt d'urgence prenne effet même au milieu d'une itération.
+        self._trading_allowed = trading_allowed or (lambda: True)
         self.strategy = StrategyAgent(store if hasattr(store, "price_at") else None, source)  # type: ignore[arg-type]
 
     # --- itération ------------------------------------------------------------------------
@@ -181,6 +185,9 @@ class NexusCore:
                     report, "cancelled", self.portfolio.cancel(order, "paire non suivie", now)
                 )
             elif order.execute_at in view.hour_open:
+                if order.side == BUY and not self._trading_allowed():
+                    report.deferred += 1  # achat suspendu : moteur en pause ou arrêté
+                    continue
                 ctx = self._context(portfolio_id, views, now)
                 open_price = view.hour_open[order.execute_at]
                 decision, approval = self.risk.review_execution(order, ctx, open_price)
@@ -240,6 +247,9 @@ class NexusCore:
             ) or self.sell.propose(portfolio_id, signal, holds_pair, sides)
             if proposal is None or self.store.order_exists(proposal.order_key):
                 continue  # rien à proposer, ou déjà examiné pour cette heure
+            if proposal.side == BUY and not self._trading_allowed():
+                report.deferred += 1  # moteur en pause ou arrêté : aucun nouvel achat
+                continue
             decision, approval = self.risk.review_proposal(proposal, ctx)
             if approval is None and decision.retryable:
                 report.deferred += 1  # refus passager : réexaminé à l'itération suivante

@@ -42,4 +42,4 @@ jobs:
         working-directory: engine
         run: |
           pip install -q -e .
-          nexus-engine --once
+          nexus-engine check

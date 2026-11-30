@@ -63,6 +63,8 @@ def run(
     check_db: Callable[[str], None] = check_database,
     collect: Callable[[], object] | None = None,
     stop: threading.Event | None = None,
+    poll: Callable[[], object] | None = None,
+    poll_seconds: float = 5,
 ) -> int:
     stop = stop or threading.Event()
     log.info(
@@ -82,11 +84,31 @@ def run(
     if once:
         return EXIT_OK if healthy else EXIT_UNHEALTHY
 
+    poller = None
+    if poll is not None:
+        # Commandes (arrêt d'urgence…) lues toutes les 5 s, indépendamment de l'itération.
+        poller = threading.Thread(target=_poll_loop, args=(poll, stop, poll_seconds), daemon=True)
+        poller.start()
+
     while not stop.wait(settings.iteration_seconds):
         run_iteration(settings, check_db, collect)
 
+    if poller is not None:
+        poller.join(timeout=poll_seconds + 1)
     log.info("arrêt du moteur")
     return EXIT_OK
+
+
+def _poll_loop(poll: Callable[[], object], stop: threading.Event, seconds: float) -> None:
+    while True:
+        try:
+            poll()
+        except Exception as exc:
+            log.error(
+                "lecture des commandes en échec", extra={"fields": {"error": type(exc).__name__}}
+            )
+        if stop.wait(seconds):
+            return
 
 
 def engine_parameters(settings: Settings) -> dict[str, str]:
@@ -107,8 +129,8 @@ def engine_parameters(settings: Settings) -> dict[str, str]:
     }
 
 
-def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no cover - assemblage
-    """Assemble une itération : collecte, décisions des portefeuilles, battement de cœur."""
+def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé en réel
+    """Assemble le moteur : collecteur, agents, surveillance. Retourne le superviseur."""
     from nexus_engine.agents.core import NexusCore
     from nexus_engine.market.aggregate import floor_hour
     from nexus_engine.market.collector import Collector, backfill
@@ -118,11 +140,15 @@ def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no co
         KrakenClient,
         make_http_client,
     )
+    from nexus_engine.monitoring.control import EngineControl
+    from nexus_engine.monitoring.notifier import make_notifier
+    from nexus_engine.monitoring.repository import PostgresEngineStore
+    from nexus_engine.monitoring.supervisor import SecurityAgent, Supervisor
+    from nexus_engine.monitoring.system_agent import SystemAgent
     from nexus_engine.portfolio.model import JournalEntry, Log
-    from nexus_engine.portfolio.repository import PostgresPortfolioStore
 
     http = make_http_client()
-    store = PostgresPortfolioStore(settings.database_url)
+    store = PostgresEngineStore(settings.database_url)
     store.ensure_portfolios(settings.portfolios, settings.capital)
     store.publish_parameters(engine_parameters(settings))
 
@@ -133,50 +159,49 @@ def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no co
         inserted, _ = backfill(CoinbaseClient(http), store, pair, 60, warmup_start, now)
         log.info("préchauffage", extra={"fields": {"pair": pair, "inserted": inserted}})
 
+    sources = [CoinbaseClient(http), KrakenClient(http)]
     collector = Collector(
-        [CoinbaseClient(http), KrakenClient(http)],
+        sources,
         store,
         settings.pairs,
         reference=CoinGeckoClient(http, settings.coingecko_api_key),
         deviation_threshold_pct=settings.price_deviation_pct,
     )
-    trader = NexusCore(
+    control = EngineControl(
+        store, make_notifier(http, settings.telegram_bot_token, settings.telegram_chat_id)
+    )
+    core = NexusCore(
         store,
         pairs=settings.pairs,
         params=settings.simulation_params(),
         fast=settings.sma_fast,
         slow=settings.sma_slow,
         daily_loss_pct=settings.daily_loss_pct,
+        trading_allowed=control.trading_allowed,
     )
+    state, reason = store.get_engine_state()
     store.commit(
         [
             Log(
                 JournalEntry(
                     now,
                     "start",
-                    f"Moteur démarré : portefeuilles {', '.join(settings.portfolios)}, "
-                    f"paires {', '.join(settings.pairs)}, moyennes {settings.sma_fast}/"
-                    f"{settings.sma_slow} heures, capital {settings.capital} €.",
+                    f"Moteur démarré ({state}{' : ' + reason if reason else ''}) : portefeuilles "
+                    f"{', '.join(settings.portfolios)}, paires {', '.join(settings.pairs)}, "
+                    f"moyennes {settings.sma_fast}/{settings.sma_slow} heures, "
+                    f"capital {settings.capital} €.",
                 )
             )
         ]
     )
-
-    iterations = 0
-
-    def iterate() -> None:
-        nonlocal iterations
-        try:
-            collector.collect_once()
-            report = trader.step(datetime.now(UTC))
-        except Exception as exc:
-            store.heartbeat(iterations, "erreur", type(exc).__name__)
-            raise
-        iterations += 1
-        store.heartbeat(iterations, "ok")
-        log.info("portefeuilles", extra={"fields": report.as_dict()})
-
-    return iterate
+    return Supervisor(
+        store=store,
+        collector=collector,
+        core=core,
+        control=control,
+        system=SystemAgent(settings.pairs, [s.name for s in sources]),
+        security=SecurityAgent(store),
+    )
 
 
 def _decimal_arg(text: str) -> Decimal:
@@ -210,6 +235,11 @@ def _build_parser() -> argparse.ArgumentParser:
         p.add_argument("--interval", type=int, default=3600, help="secondes (défaut : 3600)")
         p.add_argument("--days", type=int, default=90, help="profondeur d'historique en jours")
         p.add_argument("--hours", type=int, default=None, help="profondeur en heures (prioritaire)")
+
+    sub.add_parser("check", help="vérifier la configuration et la base, sans rien exécuter")
+    sub.add_parser("stop", help="arrêt d'urgence (même file que le panel)")
+    sub.add_parser("resume", help="relancer le moteur après une pause ou un arrêt")
+    sub.add_parser("watchdog", help="alerte si le moteur est silencieux depuis 10 min")
 
     backfill_p = sub.add_parser("backfill", help="charger l'historique (Coinbase)")
     series_args(backfill_p)
@@ -289,6 +319,42 @@ def _cmd_backtest(settings: Settings, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_control(settings: Settings, command: str) -> int:
+    """Commande locale : passe par la table commands, comme le panel, puis attend 15 s."""
+    import time
+
+    from nexus_engine.monitoring.repository import PostgresEngineStore
+
+    store = PostgresEngineStore(settings.database_url)
+    command_id = store.insert_command(command)
+    deadline = time.monotonic() + 15
+    status, result = store.command_status(command_id)
+    while status == "pending" and time.monotonic() < deadline:
+        time.sleep(1)
+        status, result = store.command_status(command_id)
+    log.info("commande", extra={"fields": {"command": command, "status": status, "result": result}})
+    if status == "pending":
+        log.error("le moteur n'a pas traité la commande en 15 s : est-il démarré ?")
+        return EXIT_UNHEALTHY
+    return EXIT_OK if status == "done" else EXIT_UNHEALTHY
+
+
+def _cmd_watchdog(settings: Settings) -> int:
+    from nexus_engine.market.sources import make_http_client
+    from nexus_engine.monitoring.notifier import make_notifier
+    from nexus_engine.monitoring.repository import PostgresEngineStore
+    from nexus_engine.monitoring.watchdog import run_watchdog
+
+    with make_http_client() as http:
+        notifier = make_notifier(http, settings.telegram_bot_token, settings.telegram_chat_id)
+        alerted, message = run_watchdog(
+            PostgresEngineStore(settings.database_url), notifier, datetime.now(UTC)
+        )
+    log.info("watchdog", extra={"fields": {"alert": alerted, "message": message}})
+    # Code 1 seulement pour une NOUVELLE alerte : GitHub prévient alors par e-mail.
+    return EXIT_UNHEALTHY if alerted else EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     command = args.command or "run"
@@ -307,6 +373,13 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_backfill(settings, args)
     if command == "backtest":
         return _cmd_backtest(settings, args)
+    if command == "check":
+        healthy = run_iteration(settings, check_database)
+        return EXIT_OK if healthy else EXIT_UNHEALTHY
+    if command in ("stop", "resume"):
+        return _cmd_control(settings, "emergency_stop" if command == "stop" else "resume_engine")
+    if command == "watchdog":
+        return _cmd_watchdog(settings)
 
     stop = threading.Event()
 
@@ -317,5 +390,11 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
-    iterate = _build_iteration(settings)
-    return run(settings, once=args.once, collect=iterate, stop=stop)
+    supervisor = _build_engine(settings)
+    return run(
+        settings,
+        once=args.once,
+        collect=supervisor.iterate,
+        stop=stop,
+        poll=None if args.once else supervisor.poll,
+    )

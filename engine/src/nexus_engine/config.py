@@ -48,6 +48,8 @@ class Settings:
     daily_loss_pct: Decimal = Decimal("5")
     sma_fast: int = 20
     sma_slow: int = 50
+    telegram_bot_token: str | None = field(default=None, repr=False)
+    telegram_chat_id: str | None = field(default=None, repr=False)
 
     def simulation_params(self) -> SimulationParams:
         return SimulationParams(
@@ -124,6 +126,14 @@ class Settings:
         if sma_fast >= sma_slow:
             raise ConfigError("NEXUS_SMA_FAST doit être inférieur à NEXUS_SMA_SLOW")
 
+        telegram_bot_token = environ.get("NEXUS_TELEGRAM_BOT_TOKEN", "").strip() or None
+        telegram_chat_id = environ.get("NEXUS_TELEGRAM_CHAT_ID", "").strip() or None
+        if bool(telegram_bot_token) != bool(telegram_chat_id):
+            raise ConfigError(
+                "NEXUS_TELEGRAM_BOT_TOKEN et NEXUS_TELEGRAM_CHAT_ID vont ensemble : "
+                "renseigner les deux, ou aucun"
+            )
+
         return cls(
             env=env,
             database_url=database_url,
@@ -142,6 +152,8 @@ class Settings:
             daily_loss_pct=daily_loss_pct,
             sma_fast=sma_fast,
             sma_slow=sma_slow,
+            telegram_bot_token=telegram_bot_token,
+            telegram_chat_id=telegram_chat_id,
         )
 
 

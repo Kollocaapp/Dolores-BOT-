@@ -205,3 +205,67 @@ class FakeStore:
             pnl=e.pnl,
         )
         self._set_cash(position.portfolio_id, cash_after)
+
+
+class FakeEngineStore(FakeStore):
+    """Ajoute l'état du moteur, les commandes, les alertes et l'audit au magasin en mémoire."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.engine_state: tuple[str, str | None] = ("running", None)
+        self.commands: list[dict[str, Any]] = []
+        self.alerts: list[tuple[str, str, str, bool]] = []
+        self.audit: list[tuple[int, str, dict[str, Any]]] = []
+        self.heartbeats: list[tuple[int, str, str | None]] = []
+        self.latest: dict[tuple[str, str], datetime | None] = {}
+
+    def get_engine_state(self) -> tuple[str, str | None]:
+        return self.engine_state
+
+    def set_engine_state(self, state: str, reason: str | None) -> None:
+        self.engine_state = (state, reason)
+
+    def add_command(self, command: str, portfolio_id: str | None = None) -> int:
+        command_id = len(self.commands) + 1
+        self.commands.append(
+            {
+                "id": command_id,
+                "command": command,
+                "portfolio_id": portfolio_id,
+                "status": "pending",
+                "result": None,
+            }
+        )
+        return command_id
+
+    def load_pending_commands(self) -> list[Any]:
+        from nexus_engine.monitoring.control import Command
+
+        return [
+            Command(c["id"], c["command"], c["portfolio_id"], None)
+            for c in self.commands
+            if c["status"] == "pending"
+        ]
+
+    def complete_command(self, command_id: int, status: str, result: str) -> None:
+        for c in self.commands:
+            if c["id"] == command_id and c["status"] == "pending":
+                c["status"], c["result"] = status, result
+
+    def insert_alert(self, level: str, source: str, message: str, notified: bool) -> None:
+        self.alerts.append((level, source, message, notified))
+
+    def recent_alert(self, source: str, within_s: int) -> bool:
+        return any(a[1] == source for a in self.alerts)
+
+    def latest_minute_times(self, sources: Sequence[str], pairs: Sequence[str]) -> dict:
+        return {(s, p): self.latest.get((s, p)) for s in sources for p in pairs}
+
+    def heartbeat(self, iterations: int, status: str, error: str | None = None) -> None:
+        self.heartbeats.append((iterations, status, error))
+
+    def max_audit_id(self) -> int:
+        return max((a[0] for a in self.audit), default=0)
+
+    def load_audit_since(self, last_id: int) -> list[tuple[int, str, dict[str, Any]]]:
+        return [a for a in self.audit if a[0] > last_id]

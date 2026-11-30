@@ -42,6 +42,9 @@ ruff check . && ruff format --check . && pytest
 nexus-engine --once                                   # une itération : santé, collecte, portefeuilles
 nexus-engine backfill --pair BTC/EUR --interval 3600 --days 90
 nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
+nexus-engine check                                    # configuration et base, rien d'autre
+nexus-engine stop | resume                            # arrêt d'urgence / relance (file commands)
+nexus-engine watchdog                                 # alerte si silence > 10 min
 
 # Base locale (variables PG* ou DATABASE_URL) : shim Supabase d'abord, jamais sur le vrai projet
 psql "$NEXUS_DATABASE_URL" -f supabase/tests/supabase_shim.sql
@@ -60,6 +63,8 @@ cd infra && cp .env.example .env && docker compose up --build
 - Décisions sur les heures terminées, exécution à l'ouverture de l'heure suivante.
 - Une pause (perte journalière) bloque les achats ; les ventes et stops restent actifs.
 - Chaque action (ordre, position, solde, journal) est une transaction unique : tout ou rien.
+- Moteur en pause ou arrêté (`system_info.engine.state`) : plus aucun achat ; ventes et stop-loss maintenus. Relance par un admin uniquement.
+- Les commandes du panel passent par la table `commands`, lue toutes les 5 s ; la RLS décide qui peut demander quoi.
 
 ## Conventions
 

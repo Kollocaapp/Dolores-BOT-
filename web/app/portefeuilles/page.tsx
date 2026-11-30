@@ -1,5 +1,6 @@
 "use client";
 
+import { CommandButton } from "@/components/CommandButton";
 import { Badge, Card, Empty, ErrorNote, Loading, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { fetchCandles, fetchPortfolios, fetchPositions, fetchRecentSnapshots } from "@/lib/data";
 import { useData } from "@/lib/useData";
@@ -55,6 +56,14 @@ export default function PortfoliosPage() {
                 <Stat label="Valeur" value={formatEuro(s.equity)} hint={`au ${formatUtc(s.asOf)}`} />
                 <Stat label="Résultat" value={formatPct(s.pnlPct)} hint={formatEuro(s.pnl)} tone={s.pnl == null ? undefined : s.pnl >= 0 ? "ok" : "alert"} />
                 <Stat label="Disponible" value={formatEuro(s.cash)} />
+              </div>
+
+              <div className="mb-5">
+                {s.paused ? (
+                  <CommandButton command="resume_portfolio" portfolioId={p.id} label="Reprendre ce portefeuille" />
+                ) : (
+                  <CommandButton command="pause_portfolio" portfolioId={p.id} label="Mettre en pause" />
+                )}
               </div>
 
               <h3 className="mb-2 text-xs font-medium text-zinc-500">Positions ouvertes</h3>

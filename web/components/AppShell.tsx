@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AuthGate } from "@/components/AuthGate";
+import { EmergencyStop } from "@/components/EmergencyStop";
 import { AuthProvider, useAuth } from "@/lib/auth";
 
 const NAV = [
@@ -30,9 +31,12 @@ function Frame({ children }: { children: ReactNode }) {
               SIMULATION
             </span>
           </div>
-          <button className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => void signOut()}>
-            Déconnexion
-          </button>
+          <div className="flex items-center gap-3">
+            <EmergencyStop />
+            <button className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => void signOut()}>
+              Déconnexion
+            </button>
+          </div>
         </div>
         <nav className="mx-auto max-w-6xl overflow-x-auto px-4">
           <ul className="flex gap-1 pb-2 text-sm whitespace-nowrap">

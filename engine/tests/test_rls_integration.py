@@ -190,3 +190,64 @@ def test_new_account_gets_readonly_profile_automatically():
         finally:
             conn.execute("delete from auth.users where id = %s", (user_id,))
     assert row == ("readonly", None)
+
+
+# --- commandes du moteur (phase 6) -----------------------------------------------------------
+
+
+def insert_command(command, portfolio_id=None):
+    return lambda c: c.execute(
+        "insert into public.commands (command, portfolio_id) values (%s, %s) returning created_by",
+        (command, portfolio_id),
+    ).fetchone()[0]
+
+
+def test_admin_can_send_any_command(people):
+    assert as_visitor(insert_command("resume_engine"), sub=people["admin"]) == people["admin"]
+    assert as_visitor(insert_command("pause_engine"), sub=people["admin"]) == people["admin"]
+
+
+def test_user_can_stop_and_control_own_portfolio_only(people):
+    assert as_visitor(insert_command("emergency_stop"), sub=people["user"]) == people["user"]
+    assert as_visitor(insert_command("pause_portfolio", people["portfolio"]), sub=people["user"])
+    with pytest.raises(DENIED):
+        as_visitor(insert_command("resume_engine"), sub=people["user"])
+
+
+def test_user_cannot_pause_someone_elses_portfolio(people):
+    other = f"rls-autre-{uuid.uuid4().hex[:6]}"
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute(
+            "insert into public.portfolios (id, initial_capital, cash) values (%s, 1, 1)", (other,)
+        )
+    try:
+        with pytest.raises(DENIED):
+            as_visitor(insert_command("pause_portfolio", other), sub=people["user"])
+    finally:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute("delete from public.portfolios where id = %s", (other,))
+
+
+def test_reader_and_missing_2fa_cannot_send_commands(people):
+    with pytest.raises(DENIED):
+        as_visitor(insert_command("emergency_stop"), sub=people["reader"])
+    with pytest.raises(DENIED):
+        as_visitor(insert_command("emergency_stop"), sub=people["admin"], aal="aal1")
+
+
+def test_command_status_and_author_cannot_be_forged(people):
+    with pytest.raises(DENIED):
+        as_visitor(
+            lambda c: c.execute(
+                "insert into public.commands (command, status) values ('emergency_stop', 'done')"
+            ),
+            sub=people["admin"],
+        )
+    with pytest.raises(DENIED):
+        as_visitor(
+            lambda c: c.execute(
+                "insert into public.commands (command, created_by) values ('emergency_stop', %s)",
+                (people["user"],),
+            ),
+            sub=people["admin"],
+        )
