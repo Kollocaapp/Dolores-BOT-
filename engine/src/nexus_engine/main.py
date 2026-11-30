@@ -1,8 +1,9 @@
 """Point d'entrée du moteur.
 
 Commandes :
-- run (par défaut) : boucle d'itérations. Phase 1 : contrôle de santé de la base et
-  collecte des bougies. Aucune décision, aucun ordre (phases suivantes).
+- run (par défaut) : boucle d'itérations. Chaque itération contrôle la base, collecte les
+  bougies, fait évoluer les portefeuilles fictifs et écrit un battement de cœur.
+  Aucun ordre réel : la V1 est en simulation uniquement.
 - backfill : charge l'historique d'une paire pour le backtest.
 - backtest : exécute un backtest reproductible et l'enregistre en base.
 """
@@ -88,24 +89,75 @@ def run(
     return EXIT_OK
 
 
-def _build_collector(settings: Settings):  # pragma: no cover - assemblage, testé en réel
-    from nexus_engine.market.collector import Collector
+def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no cover - assemblage
+    """Assemble une itération : collecte, décisions des portefeuilles, battement de cœur."""
+    from nexus_engine.market.aggregate import floor_hour
+    from nexus_engine.market.collector import Collector, backfill
     from nexus_engine.market.sources import (
         CoinbaseClient,
         CoinGeckoClient,
         KrakenClient,
         make_http_client,
     )
-    from nexus_engine.repository import PostgresStore
+    from nexus_engine.portfolio.model import JournalEntry, Log
+    from nexus_engine.portfolio.repository import PostgresPortfolioStore
+    from nexus_engine.portfolio.trader import Trader
 
     http = make_http_client()
-    return Collector(
+    store = PostgresPortfolioStore(settings.database_url)
+    store.ensure_portfolios(settings.portfolios, settings.capital)
+
+    # Préchauffage : il faut assez de minutes pour calculer les heures des moyennes.
+    now = datetime.now(UTC)
+    warmup_start = floor_hour(now) - timedelta(hours=settings.sma_slow + 3)
+    for pair in settings.pairs:
+        inserted, _ = backfill(CoinbaseClient(http), store, pair, 60, warmup_start, now)
+        log.info("préchauffage", extra={"fields": {"pair": pair, "inserted": inserted}})
+
+    collector = Collector(
         [CoinbaseClient(http), KrakenClient(http)],
-        PostgresStore(settings.database_url),
+        store,
         settings.pairs,
         reference=CoinGeckoClient(http, settings.coingecko_api_key),
         deviation_threshold_pct=settings.price_deviation_pct,
     )
+    trader = Trader(
+        store,
+        pairs=settings.pairs,
+        params=settings.simulation_params(),
+        fast=settings.sma_fast,
+        slow=settings.sma_slow,
+        daily_loss_pct=settings.daily_loss_pct,
+    )
+    store.commit(
+        [
+            Log(
+                JournalEntry(
+                    now,
+                    "start",
+                    f"Moteur démarré : portefeuilles {', '.join(settings.portfolios)}, "
+                    f"paires {', '.join(settings.pairs)}, moyennes {settings.sma_fast}/"
+                    f"{settings.sma_slow} heures, capital {settings.capital} €.",
+                )
+            )
+        ]
+    )
+
+    iterations = 0
+
+    def iterate() -> None:
+        nonlocal iterations
+        try:
+            collector.collect_once()
+            report = trader.step(datetime.now(UTC))
+        except Exception as exc:
+            store.heartbeat(iterations, "erreur", type(exc).__name__)
+            raise
+        iterations += 1
+        store.heartbeat(iterations, "ok")
+        log.info("portefeuilles", extra={"fields": report.as_dict()})
+
+    return iterate
 
 
 def _decimal_arg(text: str) -> Decimal:
@@ -246,5 +298,5 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
-    collector = _build_collector(settings)
-    return run(settings, once=args.once, collect=collector.collect_once, stop=stop)
+    iterate = _build_iteration(settings)
+    return run(settings, once=args.once, collect=iterate, stop=stop)
