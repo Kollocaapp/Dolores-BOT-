@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge, Card, Empty, ErrorNote, Loading, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { PushSettings } from "@/components/PushSettings";
 import { useAuth } from "@/lib/auth";
 import { fetchAudit, fetchOwnProfile } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
@@ -38,6 +39,8 @@ export default function SecurityPage() {
             <p className="mt-3 text-xs text-zinc-500">Lecture seule : un administrateur peut t&apos;attribuer un rôle et un portefeuille.</p>
           ) : null}
         </Card>
+
+        <PushSettings />
 
         <Card title="Double authentification" aside={<Badge tone="ok">Active pour cette session</Badge>}>
           {data.factors.length === 0 ? (

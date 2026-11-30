@@ -142,6 +142,7 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
     )
     from nexus_engine.monitoring.control import EngineControl
     from nexus_engine.monitoring.notifier import make_notifier
+    from nexus_engine.monitoring.push import CompositeNotifier
     from nexus_engine.monitoring.repository import PostgresEngineStore
     from nexus_engine.monitoring.supervisor import SecurityAgent, Supervisor
     from nexus_engine.monitoring.system_agent import SystemAgent
@@ -167,9 +168,19 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
         reference=CoinGeckoClient(http, settings.coingecko_api_key),
         deviation_threshold_pct=settings.price_deviation_pct,
     )
-    control = EngineControl(
-        store, make_notifier(http, settings.telegram_bot_token, settings.telegram_chat_id)
-    )
+    notifiers = [make_notifier(http, settings.telegram_bot_token, settings.telegram_chat_id)]
+    if settings.vapid_private_key:
+        from nexus_engine.monitoring.push import (
+            WebPushNotifier,
+            check_vapid_private_key,
+            make_sender,
+        )
+
+        check_vapid_private_key(settings.vapid_private_key)  # échec net au démarrage si invalide
+        notifiers.append(
+            WebPushNotifier(store, make_sender(settings.vapid_private_key, settings.panel_url))
+        )
+    control = EngineControl(store, CompositeNotifier(notifiers))
     core = NexusCore(
         store,
         pairs=settings.pairs,
@@ -236,6 +247,7 @@ def _build_parser() -> argparse.ArgumentParser:
         p.add_argument("--days", type=int, default=90, help="profondeur d'historique en jours")
         p.add_argument("--hours", type=int, default=None, help="profondeur en heures (prioritaire)")
 
+    sub.add_parser("vapid", help="générer une paire de clés pour les notifications push")
     sub.add_parser("check", help="vérifier la configuration et la base, sans rien exécuter")
     sub.add_parser("stop", help="arrêt d'urgence (même file que le panel)")
     sub.add_parser("resume", help="relancer le moteur après une pause ou un arrêt")
@@ -358,6 +370,14 @@ def _cmd_watchdog(settings: Settings) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     command = args.command or "run"
+
+    if command == "vapid":
+        from nexus_engine.monitoring.push import generate_vapid_keys
+
+        public, private = generate_vapid_keys()
+        print(f"NEXT_PUBLIC_VAPID_PUBLIC_KEY (panel, publique) : {public}")
+        print(f"NEXUS_VAPID_PRIVATE_KEY (moteur, SECRÈTE)      : {private}")
+        return EXIT_OK
 
     try:
         settings = Settings.from_env()

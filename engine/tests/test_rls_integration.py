@@ -288,3 +288,106 @@ def test_command_status_and_author_cannot_be_forged(people):
             ),
             sub=people["admin"],
         )
+
+
+# --- notifications push (phase 9) ------------------------------------------------------------
+
+SUBSCRIPTION = ("https://push.example.com/abc", "p" * 87, "a" * 22)
+
+
+def subscribe(endpoint=SUBSCRIPTION[0]):
+    return lambda c: c.execute(
+        "insert into public.push_subscriptions (endpoint, p256dh, auth) values (%s, %s, %s) "
+        "returning user_id",
+        (endpoint, SUBSCRIPTION[1], SUBSCRIPTION[2]),
+    ).fetchone()[0]
+
+
+def purge_subscriptions():
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute(
+            "delete from public.push_subscriptions where endpoint like 'https://push.example.com/%'"
+        )
+
+
+def test_reader_can_subscribe_and_sees_only_own_subscriptions(people):
+    purge_subscriptions()
+    try:
+        who = as_visitor(subscribe("https://push.example.com/1"), sub=people["reader"])
+        assert who == people["reader"]  # l'abonnement est rattaché à l'utilisateur connecté
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute(
+                "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) "
+                "values (%s, 'https://push.example.com/2', %s, %s)",
+                (people["user"], SUBSCRIPTION[1], SUBSCRIPTION[2]),
+            )
+            conn.execute(
+                "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) "
+                "values (%s, 'https://push.example.com/3', %s, %s)",
+                (people["reader"], SUBSCRIPTION[1], SUBSCRIPTION[2]),
+            )
+        assert as_visitor(count("push_subscriptions"), sub=people["reader"]) == 1
+        assert as_visitor(count("push_subscriptions"), sub=people["user"]) == 1
+    finally:
+        purge_subscriptions()
+
+
+def test_subscription_cannot_be_forged_for_someone_else_or_without_2fa(people):
+    with pytest.raises(DENIED):
+        as_visitor(
+            lambda c: c.execute(
+                "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) "
+                "values (%s, 'https://push.example.com/x', %s, %s)",
+                (people["user"], SUBSCRIPTION[1], SUBSCRIPTION[2]),
+            ),
+            sub=people["reader"],
+        )
+    with pytest.raises(DENIED):
+        as_visitor(subscribe("https://push.example.com/y"), sub=people["reader"], aal="aal1")
+
+
+def test_pending_account_cannot_subscribe_and_bad_endpoint_is_refused(people):
+    pending = uuid.uuid4()
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute("insert into auth.users (id) values (%s)", (pending,))
+    try:
+        with pytest.raises(DENIED):
+            as_visitor(subscribe("https://push.example.com/p"), sub=pending)
+    finally:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute("delete from auth.users where id = %s", (pending,))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        as_visitor(subscribe("http://insecure.example.com/z"), sub=people["reader"])
+
+
+def test_user_deletes_only_own_subscription_and_cannot_edit(people):
+    purge_subscriptions()
+    try:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute(
+                "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values "
+                "(%s, 'https://push.example.com/mine', %s, %s), "
+                "(%s, 'https://push.example.com/theirs', %s, %s)",
+                (
+                    people["reader"],
+                    SUBSCRIPTION[1],
+                    SUBSCRIPTION[2],
+                    people["user"],
+                    SUBSCRIPTION[1],
+                    SUBSCRIPTION[2],
+                ),
+            )
+        deleted = as_visitor(
+            lambda c: c.execute("delete from public.push_subscriptions").rowcount,
+            sub=people["reader"],
+        )
+        assert deleted == 1  # seulement la sienne
+        with pytest.raises(DENIED):
+            as_visitor(
+                lambda c: c.execute(
+                    "update public.push_subscriptions set endpoint = 'https://x.example.com/'"
+                ),
+                sub=people["user"],
+            )
+    finally:
+        purge_subscriptions()

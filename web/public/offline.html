@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>NEXUS · Hors connexion</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1rem;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #fafafa; color: #18181b; }
+    main { max-width: 22rem; text-align: center; }
+    h1 { font-size: 1.1rem; margin: 0 0 .5rem; }
+    p { font-size: .9rem; color: #52525b; line-height: 1.5; margin: 0 0 1.25rem; }
+    button { border: 0; border-radius: .5rem; padding: .6rem 1rem; font-size: .9rem; cursor: pointer;
+      background: #18181b; color: #fafafa; }
+    @media (prefers-color-scheme: dark) { body { background: #09090b; color: #fafafa; } p { color: #a1a1aa; }
+      button { background: #fafafa; color: #18181b; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Pas de connexion</h1>
+    <p>NEXUS ne peut pas afficher l'état du robot sans connexion. Aucune donnée n'est conservée sur cet appareil. Reconnecte-toi puis réessaie.</p>
+    <button onclick="location.reload()">Réessayer</button>
+  </main>
+</body>
+</html>
