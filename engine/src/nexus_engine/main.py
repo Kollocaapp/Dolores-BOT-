@@ -109,6 +109,7 @@ def engine_parameters(settings: Settings) -> dict[str, str]:
 
 def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no cover - assemblage
     """Assemble une itération : collecte, décisions des portefeuilles, battement de cœur."""
+    from nexus_engine.agents.core import NexusCore
     from nexus_engine.market.aggregate import floor_hour
     from nexus_engine.market.collector import Collector, backfill
     from nexus_engine.market.sources import (
@@ -119,7 +120,6 @@ def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no co
     )
     from nexus_engine.portfolio.model import JournalEntry, Log
     from nexus_engine.portfolio.repository import PostgresPortfolioStore
-    from nexus_engine.portfolio.trader import Trader
 
     http = make_http_client()
     store = PostgresPortfolioStore(settings.database_url)
@@ -140,7 +140,7 @@ def _build_iteration(settings: Settings) -> Callable[[], None]:  # pragma: no co
         reference=CoinGeckoClient(http, settings.coingecko_api_key),
         deviation_threshold_pct=settings.price_deviation_pct,
     )
-    trader = Trader(
+    trader = NexusCore(
         store,
         pairs=settings.pairs,
         params=settings.simulation_params(),

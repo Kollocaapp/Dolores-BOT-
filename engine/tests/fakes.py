@@ -32,6 +32,7 @@ from nexus_engine.portfolio.model import (
     Order,
     Portfolio,
     Position,
+    Publish,
     UpdatePortfolio,
 )
 
@@ -51,6 +52,7 @@ class FakeStore:
         self.snapshots: list[tuple[str, datetime, Decimal, Decimal]] = []
         self.candles: list[Candle] = []
         self.issues: list[Any] = []
+        self.messages: list[Any] = []
         self._next_id = 1
 
     # --- collecteur ---------------------------------------------------------------------
@@ -116,13 +118,27 @@ class FakeStore:
 
     def commit(self, ops: Sequence[Op]) -> bool:
         saved = copy.deepcopy(
-            (self.portfolios, self.positions, self.orders, self.journal, self._next_id)
+            (
+                self.portfolios,
+                self.positions,
+                self.orders,
+                self.journal,
+                self.messages,
+                self._next_id,
+            )
         )
         try:
             for op in ops:
                 self._apply(op)
         except _Conflict:
-            self.portfolios, self.positions, self.orders, self.journal, self._next_id = saved
+            (
+                self.portfolios,
+                self.positions,
+                self.orders,
+                self.journal,
+                self.messages,
+                self._next_id,
+            ) = saved
             return False
         return True
 
@@ -166,6 +182,8 @@ class FakeStore:
                 self.portfolios[pid] = replace(self.portfolios[pid], **fields)
             case Log(entry=entry):
                 self.journal.append(entry)
+            case Publish(message=m):
+                self.messages.append(m)
             case _:
                 raise TypeError(f"opération inconnue : {type(op).__name__}")
 
