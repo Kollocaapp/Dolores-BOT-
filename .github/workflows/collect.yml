@@ -1,0 +1,57 @@
+name: Collecte des cours (Supabase)
+
+# Solution transitoire jusqu'au serveur permanent (phase 8) : toutes les heures,
+# récupère les bougies récentes de Coinbase et les écrit dans Supabase.
+# Les fenêtres se chevauchent : un passage retardé ou manqué ne crée pas de trou,
+# et l'insertion idempotente évite tout doublon.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collect-market-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collecter les bougies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXUS_ENV: production
+      NEXUS_DATABASE_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/pyproject.toml
+
+      - name: Vérifier que le secret est défini
+        run: |
+          if [ -z "${NEXUS_DATABASE_URL}" ]; then
+            echo "Secret NEXUS_SUPABASE_DB_URL absent." >&2
+            exit 1
+          fi
+
+      - name: Installer le moteur
+        run: pip install -q ./engine
+
+      - name: Bougies d'une minute (3 dernières heures)
+        run: |
+          for pair in BTC/EUR ETH/EUR; do
+            nexus-engine backfill --pair "$pair" --interval 60 --hours 3
+          done
+
+      - name: Bougies d'une heure (3 derniers jours)
+        run: |
+          for pair in BTC/EUR ETH/EUR; do
+            nexus-engine backfill --pair "$pair" --interval 3600 --days 3
+          done

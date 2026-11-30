@@ -1,0 +1,68 @@
+name: Backtest (Supabase)
+
+# Lancé à la main : charge l'historique d'une paire, exécute le backtest reproductible,
+# l'enregistre dans Supabase (table backtest_runs) et affiche le rapport dans le résumé.
+on:
+  workflow_dispatch:
+    inputs:
+      pair:
+        description: Paire
+        type: choice
+        options: [BTC/EUR, ETH/EUR]
+        default: BTC/EUR
+      days:
+        description: Profondeur d'historique (jours)
+        default: "90"
+      fast:
+        description: Moyenne courte (bougies)
+        default: "20"
+      slow:
+        description: Moyenne longue (bougies)
+        default: "50"
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    name: Backtest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXUS_ENV: production
+      NEXUS_DATABASE_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      PGSSLMODE: require
+      # Paramètres saisis passés par l'environnement, jamais interpolés dans le shell.
+      PAIR: ${{ inputs.pair }}
+      DAYS: ${{ inputs.days }}
+      FAST: ${{ inputs.fast }}
+      SLOW: ${{ inputs.slow }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/pyproject.toml
+
+      - name: Vérifier que le secret est défini
+        run: |
+          if [ -z "${NEXUS_DATABASE_URL}" ]; then
+            echo "Secret NEXUS_SUPABASE_DB_URL absent." >&2
+            exit 1
+          fi
+
+      - name: Installer le moteur
+        run: pip install -q ./engine
+
+      - name: Charger l'historique (bougies d'une heure)
+        run: nexus-engine backfill --pair "$PAIR" --interval 3600 --days "$DAYS"
+
+      - name: Exécuter le backtest
+        run: |
+          nexus-engine backtest --pair "$PAIR" --interval 3600 --days "$DAYS" \
+            --fast "$FAST" --slow "$SLOW" > report.json
+
+      - name: Résumé lisible
+        run: python3 engine/scripts/backtest_summary.py report.json >> "$GITHUB_STEP_SUMMARY"
