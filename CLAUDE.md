@@ -10,7 +10,7 @@ Robot d'analyse du marché crypto, **simulation uniquement**. Dépôt `Dolores-B
 1. **Simulation uniquement.** Aucune clé d'API avec droit de trading, aucun ordre réel. Le moteur refuse de démarrer si `NEXUS_SIMULATION_ONLY` n'est pas `true`.
 2. **Aucun ordre hors chaîne.** Tout ordre simulé passe par le Risk Agent, puis le Portfolio Agent. Une IA ne produit que des signaux.
 3. **Aucun secret dans le dépôt.** Variables d'environnement, GitHub Secrets, ou `.env` non versionné. `gitleaks` tourne en CI.
-4. **RLS sur toutes les tables** du schéma `public`. La CI échoue sinon (`supabase/scripts/check_rls.sh`).
+4. **RLS sur toutes les tables** du schéma `public`, avec au moins une politique. La CI échoue sinon (`supabase/scripts/check_rls.sh`). Toute lecture utilisateur exige la 2FA (`aal2`) et un profil ; aucun utilisateur n'écrit dans les tables du moteur.
 5. **Idempotence.** Chaque ordre simulé a une clé unique enforcée par la base.
 6. **Données fraîches.** Une donnée de plus de 60 secondes n'est jamais utilisée pour une décision. Exécution simulée au prix de la bougie suivante.
 7. **Le moteur n'accepte aucune connexion entrante.** Il écrit son état dans la base et lit la table `commands`.
@@ -19,7 +19,7 @@ Robot d'analyse du marché crypto, **simulation uniquement**. Dépôt `Dolores-B
 
 0 Fondations · 1 Données et backtest · 2 Simulation · 3 Comptes et 2FA · 4 Panel (local) · 5 Agents décisionnels · 6 Surveillance · 7 Sécurité et sauvegardes · 8 Production · 9 PWA · 10 IA locale (optionnelle) · 11 Validation.
 
-Une phase ne démarre qu'après validation du critère de passage de la précédente (cahier, section 14). Ne pas écrire de code d'une phase future.
+Une phase ne démarre qu'après validation du critère de passage de la précédente (cahier, section 14), sauf décision explicite d'Andreas, consignée dans le journal de la phase. Ne pas écrire de code d'une phase future.
 
 ## Structure
 
@@ -43,7 +43,8 @@ nexus-engine --once                                   # une itération : santé,
 nexus-engine backfill --pair BTC/EUR --interval 3600 --days 90
 nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
 
-# Base locale (variables PG* ou DATABASE_URL)
+# Base locale (variables PG* ou DATABASE_URL) : shim Supabase d'abord, jamais sur le vrai projet
+psql "$NEXUS_DATABASE_URL" -f supabase/tests/supabase_shim.sql
 supabase/scripts/apply_migrations.sh
 supabase/scripts/check_rls.sh
 
