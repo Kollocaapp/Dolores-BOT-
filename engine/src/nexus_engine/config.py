@@ -1,6 +1,6 @@
 """Chargement et validation de la configuration depuis l'environnement.
 
-Les secrets (URL de base) ne sont jamais affichés : ils sont exclus du repr.
+Les secrets (URL de base, clé CoinGecko) ne sont jamais affichés : ils sont exclus du repr.
 """
 
 from __future__ import annotations
@@ -8,11 +8,16 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+
+from nexus_engine.market.models import SUPPORTED_PAIRS
 
 ENVIRONMENTS = ("local", "test", "production")
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MIN_ITERATION_SECONDS = 10
 MAX_ITERATION_SECONDS = 3600
+MAX_PAIRS = 3
+DEFAULT_PAIRS = ("BTC/EUR", "ETH/EUR")
 
 
 class ConfigError(ValueError):
@@ -26,6 +31,9 @@ class Settings:
     iteration_seconds: int = 60
     log_level: str = "INFO"
     simulation_only: bool = True
+    pairs: tuple[str, ...] = DEFAULT_PAIRS
+    price_deviation_pct: Decimal = Decimal("1")
+    coingecko_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -65,10 +73,40 @@ class Settings:
                 "NEXUS_SIMULATION_ONLY doit valoir true : le trading réel est hors périmètre"
             )
 
+        pairs = _parse_pairs(environ.get("NEXUS_PAIRS", ",".join(DEFAULT_PAIRS)))
+
+        raw_dev = environ.get("NEXUS_PRICE_DEVIATION_PCT", "1").strip()
+        try:
+            price_deviation_pct = Decimal(raw_dev)
+        except InvalidOperation:
+            raise ConfigError("NEXUS_PRICE_DEVIATION_PCT doit être un nombre") from None
+        if not price_deviation_pct.is_finite() or not Decimal("0") < price_deviation_pct <= 50:
+            raise ConfigError("NEXUS_PRICE_DEVIATION_PCT doit être entre 0 (exclu) et 50")
+
+        coingecko_api_key = environ.get("NEXUS_COINGECKO_API_KEY", "").strip() or None
+
         return cls(
             env=env,
             database_url=database_url,
             iteration_seconds=iteration_seconds,
             log_level=log_level,
             simulation_only=True,
+            pairs=pairs,
+            price_deviation_pct=price_deviation_pct,
+            coingecko_api_key=coingecko_api_key,
         )
+
+
+def _parse_pairs(raw: str) -> tuple[str, ...]:
+    pairs = tuple(dict.fromkeys(p.strip().upper() for p in raw.split(",") if p.strip()))
+    if not pairs:
+        raise ConfigError("NEXUS_PAIRS doit contenir au moins une paire")
+    if len(pairs) > MAX_PAIRS:
+        raise ConfigError(f"NEXUS_PAIRS : {MAX_PAIRS} paires maximum en V1")
+    unknown = [p for p in pairs if p not in SUPPORTED_PAIRS]
+    if unknown:
+        raise ConfigError(
+            f"NEXUS_PAIRS : paires non prises en charge {unknown} "
+            f"(disponibles : {', '.join(SUPPORTED_PAIRS)})"
+        )
+    return pairs
