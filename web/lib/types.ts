@@ -119,3 +119,28 @@ export type AuditEntry = {
 };
 
 export type SystemInfo = { key: string; value: string; updated_at: string };
+
+export type CommandName =
+  | "pause_engine"
+  | "resume_engine"
+  | "emergency_stop"
+  | "pause_portfolio"
+  | "resume_portfolio";
+
+export type Command = {
+  id: number;
+  created_at: string;
+  command: CommandName;
+  portfolio_id: string | null;
+  status: "pending" | "done" | "rejected";
+  processed_at: string | null;
+  result: string | null;
+};
+
+export type Alert = {
+  id: number;
+  occurred_at: string;
+  level: "info" | "warning" | "critical";
+  source: string;
+  message: string;
+};

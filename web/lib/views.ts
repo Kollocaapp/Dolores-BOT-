@@ -177,6 +177,27 @@ export const ORDER_LABELS = {
   exit: { signal: "Signal", stop_loss: "Stop-loss" },
 } as const;
 
+// --- pilotage du moteur -----------------------------------------------------------------
+
+export function engineState(rows: SystemInfo[]): { state: string; label: string; tone: Tone; reason: string | null } {
+  const byKey = new Map(rows.map((r) => [r.key, r.value]));
+  const state = byKey.get("engine.state") ?? "running";
+  const reason = byKey.get("engine.state_reason") || null;
+  if (state === "stopped") return { state, label: "Arrêt d'urgence", tone: "alert", reason };
+  if (state === "paused") return { state, label: "En pause", tone: "warn", reason };
+  return { state, label: "Actif", tone: "ok", reason };
+}
+
+export const COMMAND_LABELS: Record<string, string> = {
+  pause_engine: "Pause du moteur",
+  resume_engine: "Relance du moteur",
+  emergency_stop: "Arrêt d'urgence",
+  pause_portfolio: "Pause du portefeuille",
+  resume_portfolio: "Reprise du portefeuille",
+};
+
+export const ALERT_TONES: Record<string, Tone> = { info: "neutral", warning: "warn", critical: "alert" };
+
 // --- paramètres ---------------------------------------------------------------------------
 
 const PARAMETER_LABELS: Array<[string, string, string]> = [

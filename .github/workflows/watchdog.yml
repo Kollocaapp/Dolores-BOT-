@@ -1,0 +1,46 @@
+name: Watchdog (moteur silencieux)
+
+# Toutes les 10 minutes : si le moteur n'a pas écrit de battement de cœur depuis 10 minutes,
+# alerte (table alerts, Telegram si configuré) et échec du job, ce qui déclenche aussi
+# l'e-mail de GitHub. Une seule alerte par heure tant que le silence dure.
+#
+# Désactivé tant que la variable de dépôt NEXUS_WATCHDOG_ENABLED ne vaut pas « true »
+# (à activer quand le moteur tourne sur un serveur permanent).
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    name: Vérifier le battement de cœur
+    if: vars.NEXUS_WATCHDOG_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEXUS_ENV: production
+      NEXUS_DATABASE_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      NEXUS_TELEGRAM_BOT_TOKEN: ${{ secrets.NEXUS_TELEGRAM_BOT_TOKEN }}
+      NEXUS_TELEGRAM_CHAT_ID: ${{ secrets.NEXUS_TELEGRAM_CHAT_ID }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/pyproject.toml
+
+      - name: Installer le moteur
+        run: pip install -q ./engine
+
+      - name: Watchdog
+        run: nexus-engine watchdog

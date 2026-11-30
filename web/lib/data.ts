@@ -2,7 +2,10 @@
 
 import { supabase } from "./supabase";
 import type {
+  Alert,
   AuditEntry,
+  Command,
+  CommandName,
   BacktestRun,
   Candle,
   Heartbeat,
@@ -94,6 +97,22 @@ export function fetchSystemInfo(): Promise<SystemInfo[]> {
 export async function fetchOwnProfile(userId: string): Promise<Profile | null> {
   const list = await rows<Profile>(supabase().from("profiles").select("user_id, role, portfolio_id").eq("user_id", userId));
   return list[0] ?? null;
+}
+
+export function fetchCommands(limit = 20): Promise<Command[]> {
+  return rows<Command>(supabase().from("commands").select("*").order("created_at", { ascending: false }).limit(limit));
+}
+
+export function fetchAlerts(limit = 30): Promise<Alert[]> {
+  return rows<Alert>(supabase().from("alerts").select("*").order("occurred_at", { ascending: false }).limit(limit));
+}
+
+/** Demande une action au moteur. La base vérifie le rôle et la 2FA ; le moteur l'applique sous 5 s. */
+export async function sendCommand(command: CommandName, portfolioId: string | null = null): Promise<void> {
+  const { error } = await supabase().from("commands").insert({ command, portfolio_id: portfolioId });
+  if (!error) return;
+  if (error.code === "42501") throw new Error("Action non autorisée pour ton rôle.");
+  throw new Error(`Commande refusée : ${error.message}`);
 }
 
 export function fetchAudit(limit = 50): Promise<AuditEntry[]> {
