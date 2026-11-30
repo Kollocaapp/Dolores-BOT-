@@ -1,0 +1,131 @@
+"""Accès à la base pour les données de marché et les backtests.
+
+Les fonctions prennent une connexion et ne valident jamais la transaction elles-mêmes :
+l'appelant décide (PostgresStore valide, les tests annulent).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from nexus_engine.db import CONNECT_TIMEOUT_SECONDS
+from nexus_engine.market.models import Candle
+from nexus_engine.market.quality import QualityIssue
+
+_INSERT_CANDLES = """
+insert into public.candles
+  (source, pair, interval_s, open_time, open, high, low, close, volume)
+select * from unnest(
+  %s::text[], %s::text[], %s::int[], %s::timestamptz[],
+  %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[]
+)
+on conflict do nothing
+"""
+
+
+def insert_candles(conn: psycopg.Connection, candles: Sequence[Candle]) -> int:
+    """Insère les bougies absentes. Retourne le nombre de lignes réellement ajoutées."""
+    if not candles:
+        return 0
+    columns = (
+        [c.source for c in candles],
+        [c.pair for c in candles],
+        [c.interval_s for c in candles],
+        [c.open_time for c in candles],
+        [c.open for c in candles],
+        [c.high for c in candles],
+        [c.low for c in candles],
+        [c.close for c in candles],
+        [c.volume for c in candles],
+    )
+    with conn.cursor() as cur:
+        cur.execute(_INSERT_CANDLES, columns)
+        return cur.rowcount
+
+
+def load_candles(
+    conn: psycopg.Connection,
+    source: str,
+    pair: str,
+    interval_s: int,
+    start: datetime,
+    end: datetime,
+) -> list[Candle]:
+    """Bougies d'une série entre start (inclus) et end (exclu), triées par heure."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            select source, pair, interval_s, open_time, open, high, low, close, volume
+            from public.candles
+            where source = %s and pair = %s and interval_s = %s
+              and open_time >= %s and open_time < %s
+            order by open_time
+            """,
+            (source, pair, interval_s, start, end),
+        )
+        return [Candle(*row) for row in cur.fetchall()]
+
+
+def insert_quality_events(conn: psycopg.Connection, issues: Sequence[QualityIssue]) -> int:
+    if not issues:
+        return 0
+    with conn.cursor() as cur:
+        cur.executemany(
+            "insert into public.data_quality_events (source, pair, kind, detail) "
+            "values (%s, %s, %s, %s)",
+            [(i.source, i.pair, i.kind, Jsonb(i.detail)) for i in issues],
+        )
+    return len(issues)
+
+
+def insert_backtest_run(conn: psycopg.Connection, report: dict[str, Any]) -> int:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            insert into public.backtest_runs
+              (strategy, pair, source, interval_s, period_start, period_end,
+               candle_count, params, data_hash, result, result_hash)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            returning id
+            """,
+            (
+                report["strategy"],
+                report["pair"],
+                report["source"],
+                report["interval_s"],
+                report["period_start"],
+                report["period_end"],
+                report["candle_count"],
+                Jsonb(report["params"]),
+                report["data_hash"],
+                Jsonb(report["result"]),
+                report["result_hash"],
+            ),
+        )
+        row = cur.fetchone()
+        if row is None:
+            raise RuntimeError("insertion du backtest sans identifiant retourné")
+        return int(row[0])
+
+
+class PostgresStore:
+    """Stockage utilisé par le collecteur : une transaction validée par appel."""
+
+    def __init__(self, database_url: str) -> None:
+        self._database_url = database_url
+
+    def _connect(self) -> psycopg.Connection:
+        return psycopg.connect(self._database_url, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+
+    def insert_candles(self, candles: Sequence[Candle]) -> int:
+        with self._connect() as conn:
+            return insert_candles(conn, candles)
+
+    def record_issues(self, issues: Sequence[QualityIssue]) -> int:
+        with self._connect() as conn:
+            return insert_quality_events(conn, issues)
