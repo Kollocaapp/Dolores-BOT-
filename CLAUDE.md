@@ -1,0 +1,54 @@
+# NEXUS — règles du projet
+
+Robot d'analyse du marché crypto, **simulation uniquement**. Dépôt `Dolores-BOT-`, nom provisoire NEXUS.
+
+**Source de vérité :** `docs/NEXUS_cahier_des_charges_V1.1.md`. Le lire avant toute phase.
+**Journal par phase :** `docs/phases/`.
+
+## Règles absolues
+
+1. **Simulation uniquement.** Aucune clé d'API avec droit de trading, aucun ordre réel. Le moteur refuse de démarrer si `NEXUS_SIMULATION_ONLY` n'est pas `true`.
+2. **Aucun ordre hors chaîne.** Tout ordre simulé passe par le Risk Agent, puis le Portfolio Agent. Une IA ne produit que des signaux.
+3. **Aucun secret dans le dépôt.** Variables d'environnement, GitHub Secrets, ou `.env` non versionné. `gitleaks` tourne en CI.
+4. **RLS sur toutes les tables** du schéma `public`. La CI échoue sinon (`supabase/scripts/check_rls.sh`).
+5. **Idempotence.** Chaque ordre simulé a une clé unique enforcée par la base.
+6. **Données fraîches.** Une donnée de plus de 60 secondes n'est jamais utilisée pour une décision. Exécution simulée au prix de la bougie suivante.
+7. **Le moteur n'accepte aucune connexion entrante.** Il écrit son état dans la base et lit la table `commands`.
+
+## Ordre des phases
+
+0 Fondations · 1 Données et backtest · 2 Simulation · 3 Comptes et 2FA · 4 Panel (local) · 5 Agents décisionnels · 6 Surveillance · 7 Sécurité et sauvegardes · 8 Production · 9 PWA · 10 IA locale (optionnelle) · 11 Validation.
+
+Une phase ne démarre qu'après validation du critère de passage de la précédente (cahier, section 14). Ne pas écrire de code d'une phase future.
+
+## Structure
+
+```
+/engine     Moteur Python (package nexus_engine)
+/supabase   Migrations SQL, scripts d'application et de contrôle RLS
+/infra      Dockerfile, docker-compose local
+/web        Panel Next.js (à partir de la phase 4)
+/docs       Cahier des charges, journal par phase
+```
+
+## Commandes
+
+```bash
+# Moteur
+cd engine && pip install -e ".[dev]"
+ruff check . && ruff format --check . && pytest
+
+# Base locale (variables PG* ou DATABASE_URL)
+supabase/scripts/apply_migrations.sh
+supabase/scripts/check_rls.sh
+
+# Pile complète
+cd infra && cp .env.example .env && docker compose up --build
+```
+
+## Conventions
+
+- Python 3.12+, ruff (lint et formatage), pytest.
+- Migrations SQL nommées `AAAAMMJJHHMMSS_description.sql`, jamais modifiées une fois appliquées.
+- Messages de commit en français, clairs et courts.
+- Langue de l'interface et de la documentation : français.

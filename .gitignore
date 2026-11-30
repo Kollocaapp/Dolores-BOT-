@@ -1,0 +1,61 @@
+# --- Secrets (jamais versionnés) ---
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+credentials*.json
+service-account*.json
+
+# --- Sauvegardes et exports de base ---
+*.dump
+*.sql.gz
+*.backup
+backups/
+dumps/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+npm-debug.log*
+
+# --- Données locales ---
+data/
+*.sqlite
+*.db
+pgdata/
+
+# --- Supabase CLI ---
+supabase/.branches/
+supabase/.temp/
+
+# --- Système et éditeurs ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
