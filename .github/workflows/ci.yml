@@ -68,6 +68,18 @@ jobs:
         working-directory: engine
         run: pytest
 
+      - name: Cycle sauvegarde, restauration et vérification
+        env:
+          NEXUS_BACKUP_PASSPHRASE: ci_throwaway_backup_phrase
+        run: |
+          base=postgresql://nexus:ci_throwaway_pw@localhost:5432
+          psql "$base/postgres" -c "create database nexus_restore"
+          export NEXUS_RESTORE_DATABASE_URL="$base/nexus_restore"
+          psql "$NEXUS_RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/supabase_shim.sql
+          bash infra/scripts/backup.sh /tmp/ci-backup.dump.enc
+          bash infra/scripts/restore.sh /tmp/ci-backup.dump.enc
+          NEXUS_SOURCE_DATABASE_URL="$NEXUS_DATABASE_URL" bash infra/scripts/verify_restore.sh
+
   web:
     name: Panel (tests, typage, construction)
     runs-on: ubuntu-latest
