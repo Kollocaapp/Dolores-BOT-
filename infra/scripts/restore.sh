@@ -17,6 +17,10 @@ if [[ "$existing" != "0" ]]; then
   exit 1
 fi
 
+# Le dump est rejoué en SQL, dans UNE transaction, sans la ligne « transaction_timeout » :
+# un dump fait par un PostgreSQL récent (17+) se restaure ainsi sur un serveur plus ancien.
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:NEXUS_BACKUP_PASSPHRASE < "$FILE" \
-  | pg_restore --dbname "$NEXUS_RESTORE_DATABASE_URL" --no-owner --no-privileges --exit-on-error --clean --if-exists
+  | pg_restore --no-owner --no-privileges --clean --if-exists -f - \
+  | sed '/^SET transaction_timeout/d' \
+  | psql -X -q -v ON_ERROR_STOP=1 --single-transaction --dbname "$NEXUS_RESTORE_DATABASE_URL" -o /dev/null
 echo "restauration terminée"
