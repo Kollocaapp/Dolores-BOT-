@@ -49,6 +49,8 @@ VARIANTS: tuple[Variant, ...] = (
     _sma(10, 50),
     _sma(12, 26),
     _sma(30, 90),
+    # Plus réactives (ajoutées le 1er décembre 2026, figées avant lecture de leurs résultats).
+    _sma(3, 12),
     Variant(
         id="breakout_24_12",
         label="Cassure 24/12 h",
@@ -91,6 +93,17 @@ VARIANTS: tuple[Variant, ...] = (
         explanation="Plage de cinq jours : moins de signaux, mais des mouvements plus nets.",
         build=lambda closes: DonchianBreakout(closes, entry=120, exit_=48),
         warmup=122,
+    ),
+    Variant(
+        id="breakout_12_6",
+        label="Cassure 12/6 h",
+        family="breakout",
+        params={"entry": 12, "exit": 6},
+        explanation=(
+            "Cassure très rapide : réagit en quelques heures, avec beaucoup de faux signaux."
+        ),
+        build=lambda closes: DonchianBreakout(closes, entry=12, exit_=6),
+        warmup=14,
     ),
     Variant(
         id="rsi_14_30_70",
