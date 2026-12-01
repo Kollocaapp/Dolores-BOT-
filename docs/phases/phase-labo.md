@@ -48,4 +48,4 @@ Décision d'Andreas, consignée ici comme le veut la règle du projet. Le critè
 Réserve : 2 semaines donnent peu de croisements de moyennes, donc peu d'ordres. Le résultat est un point d'étape, il ne prouve pas la rentabilité. Le rapport `nexus-engine report` indique d'ailleurs « indicatif » pour une fenêtre inférieure à 30 jours sur la disponibilité.
 
 ## Méthodes plus réactives (1er décembre 2026, après demande d'accélérer)
-Trois variantes ajoutées : moyennes 3/12 heures, cassure 12/6 heures, et une cassure plus lente déjà présente. Elles sont figées ici, avant toute lecture de leurs résultats. Elles ne décident rien et le robot n'est pas modifié : la décision reste à l'heure, comme le prévoit le cahier. Le coût des frais (environ 1,4 % par aller-retour) s'applique à chacune.
+Deux variantes ajoutées : moyennes 3/12 heures et cassure 12/6 heures (le laboratoire compte 16 méthodes, références comprises). Elles sont figées ici, avant toute lecture de leurs résultats. Elles ne décident rien et le robot n'est pas modifié : la décision reste à l'heure, comme le prévoit le cahier. Le coût des frais (environ 1,4 % par aller-retour) s'applique à chacune.

@@ -99,7 +99,9 @@ VARIANTS: tuple[Variant, ...] = (
         label="Cassure 12/6 h",
         family="breakout",
         params={"entry": 12, "exit": 6},
-        explanation="Cassure très rapide : réagit en quelques heures, avec beaucoup de faux signaux.",
+        explanation=(
+            "Cassure très rapide : réagit en quelques heures, avec beaucoup de faux signaux."
+        ),
         build=lambda closes: DonchianBreakout(closes, entry=12, exit_=6),
         warmup=14,
     ),
