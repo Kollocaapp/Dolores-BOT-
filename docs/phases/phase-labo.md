@@ -34,3 +34,11 @@ Premier cycle sur données réelles (BTC et ETH, 1er décembre 2026) : toutes le
 ## Journaux : rapport et arrêt d'urgence
 - Journaux : onglet « Rapport » (résultat total, gagnants, perdants, taux de réussite, frais, meilleure et pire vente, tous les achats avec gain ou perte, pauses du portefeuille et du moteur, période 7 j / 30 j / tout) et onglet « Événements ».
 - Arrêt d'urgence : bouton discret, fenêtre de confirmation où il faut maintenir le bouton rouge 1,2 s (Échap ou Annuler pour quitter). Même commande qu'avant (`emergency_stop`).
+
+## Stratégies ajoutées au laboratoire (1er décembre 2026)
+Sept variantes figées avant toute lecture de leurs résultats, ce qui porte le laboratoire à 14 méthodes :
+- moyennes 10/50, 12/26, 30/90 heures ;
+- cassures 48/24 h et 120/48 h ;
+- RSI 7 (25/75).
+Elles sont évaluées de la même façon que les autres (apprentissage, jamais vu, essai en avant). Elles ne décident rien : le champion reste moyennes 20/50, et aucune promotion n'est automatique.
+Réserve honnête : ces variantes ont été choisies après avoir vu les premiers résultats du laboratoire. Leur score sur la période « jamais vue » ne vaut donc pas une preuve : seul l'essai en avant, depuis aujourd'hui, compte vraiment.
