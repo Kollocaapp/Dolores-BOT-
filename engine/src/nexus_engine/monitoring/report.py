@@ -17,7 +17,8 @@ from typing import Protocol
 
 MIN_CONTINUOUS_DAYS = 7
 MIN_AVAILABILITY_PCT = Decimal("99")
-MIN_COMPARISON_DAYS = 14  # décision du 1er décembre 2026 : 2 semaines (voir docs/phases/phase-labo.md)
+# Décision du 1er décembre 2026 : 2 semaines (voir docs/phases/phase-labo.md).
+MIN_COMPARISON_DAYS = 14
 MAX_DATA_LAG_S = 60
 LIVE_LAG_WINDOW_S = 300  # au-delà, la bougie vient d'un chargement d'historique, pas du direct
 
