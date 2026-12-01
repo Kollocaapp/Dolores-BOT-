@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CYCLE_MS, PHASES, SOURCES, activeNodes, curvePoint, packetsAt, phaseAt, type Node } from "@/lib/cycle";
 import { AGENTS, MESSAGE_LABELS } from "@/lib/explain";
 import { agentActivity, describeMessage, newMessages } from "@/lib/lab";
 import type { AgentMessageRow } from "@/lib/types";
 import { formatAge } from "@/lib/views";
 
-const RING = ["market", "strategy", "buy", "risk", "sell", "portfolio", "learning"] as const;
-const W = 360;
-const H = 330;
-const CX = W / 2;
-const CY = H / 2;
-const R = 122;
+const SIZE = 400;
+const C = SIZE / 2;
+const R_AGENTS = 112;
+const R_SOURCES = 172;
+const RING: Node[] = ["market", "strategy", "buy", "risk", "sell", "portfolio", "learning"];
+const AGENT_TURN_MS = 180_000; // un tour complet en 3 minutes
+const SOURCE_TURN_MS = 240_000;
+const DEMO_PERIOD_MS = CYCLE_MS + 3800;
 
 const COLORS: Record<string, string> = {
+  core: "#22d3ee",
   market: "#22d3ee",
   strategy: "#a78bfa",
   buy: "#34d399",
@@ -21,93 +25,242 @@ const COLORS: Record<string, string> = {
   sell: "#f87171",
   portfolio: "#60a5fa",
   learning: "#f472b6",
+  coinbase: "#93c5fd",
+  kraken: "#c4b5fd",
+  coingecko: "#86efac",
 };
 
-function position(index: number) {
-  const angle = -Math.PI / 2 + (index * 2 * Math.PI) / RING.length;
-  return { x: CX + R * Math.cos(angle), y: CY + R * Math.sin(angle) };
+const SOURCE_LABELS: Record<string, string> = { coinbase: "Coinbase", kraken: "Kraken", coingecko: "CoinGecko" };
+
+const STARS = Array.from({ length: 46 }, (_, i) => {
+  const a = (i * 137.508 * Math.PI) / 180;
+  const r = 40 + ((i * 53) % 160);
+  return { x: C + r * Math.cos(a), y: C + r * Math.sin(a), s: 0.4 + ((i * 7) % 10) / 14, d: (i % 9) * 0.45 };
+});
+
+type Pt = { x: number; y: number };
+
+function layout(now: number): Record<Node, Pt> {
+  const a0 = -Math.PI / 2 + (now / AGENT_TURN_MS) * 2 * Math.PI;
+  const s0 = -Math.PI / 2 - (now / SOURCE_TURN_MS) * 2 * Math.PI;
+  const pos = { core: { x: C, y: C } } as Record<Node, Pt>;
+  RING.forEach((id, i) => {
+    const a = a0 + (i * 2 * Math.PI) / RING.length;
+    pos[id] = { x: C + R_AGENTS * Math.cos(a), y: C + R_AGENTS * Math.sin(a) };
+  });
+  SOURCES.forEach((id, i) => {
+    const a = s0 + (i * 2 * Math.PI) / SOURCES.length;
+    pos[id] = { x: C + R_SOURCES * Math.cos(a), y: C + R_SOURCES * Math.sin(a) };
+  });
+  return pos;
 }
 
-type Pulse = { key: string; agent: string };
+/** Point de contrôle : trajets légèrement arqués, plus vivants qu'une ligne droite. */
+function control(a: Pt, b: Pt): Pt {
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return { x: mx - dy * 0.18, y: my + dx * 0.18 };
+}
 
-/** Le cœur et ses agents. Un anneau s'allume quand un agent publie ; une onde part du cœur à chaque cycle. */
-export function Constellation({ messages, heartbeatAt, engineOn }: { messages: AgentMessageRow[]; heartbeatAt: string | null; engineOn: boolean }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [pulses, setPulses] = useState<Pulse[]>([]);
-  const [wave, setWave] = useState(0);
+function useClock(enabled: boolean): number {
+  const [now, setNow] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
+  useEffect(() => {
+    if (!enabled) return;
+    let frame = 0;
+    const loop = (t: number) => {
+      setNow(t);
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [enabled]);
+  return now;
+}
+
+function useReducedMotion(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    setReduce(mq.matches);
+    const on = () => setReduce(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  return reduce;
+}
+
+/**
+ * Le cœur et ses agents, en mouvement. En direct, un cycle animé part à chaque signal de vie du moteur
+ * (environ une minute) et un anneau s'allume quand un agent publie réellement. Moteur arrêté : le même
+ * cycle est montré en aperçu, et c'est écrit.
+ */
+export function Constellation({
+  messages,
+  heartbeatAt,
+  mode,
+  iterations,
+}: {
+  messages: AgentMessageRow[];
+  heartbeatAt: string | null;
+  mode: "direct" | "apercu";
+  iterations: number | null;
+}) {
+  const reduce = useReducedMotion();
+  const now = useClock(!reduce);
+  const [selected, setSelected] = useState<Node | null>(null);
+  const [cycleStart, setCycleStart] = useState<number | null>(null);
+  const [flashes, setFlashes] = useState<{ agent: string; at: number }[]>([]);
   const lastId = useRef<number | null>(null);
   const lastBeat = useRef<string | null>(null);
 
+  // Direct : un cycle à chaque nouveau signal de vie. Aperçu : un cycle toutes les ~12 s.
+  useEffect(() => {
+    if (mode !== "direct") return;
+    if (heartbeatAt && heartbeatAt !== lastBeat.current) setCycleStart(performance.now());
+    lastBeat.current = heartbeatAt;
+  }, [heartbeatAt, mode]);
+
+  useEffect(() => {
+    if (mode !== "apercu" || reduce) return;
+    setCycleStart(performance.now());
+    const t = setInterval(() => setCycleStart(performance.now()), DEMO_PERIOD_MS);
+    return () => clearInterval(t);
+  }, [mode, reduce]);
+
+  // Messages réels des agents : anneau lumineux sur l'agent concerné.
   useEffect(() => {
     if (messages.length === 0) return;
     const max = Math.max(...messages.map((m) => m.id));
     if (lastId.current == null) {
-      lastId.current = max; // premier chargement : pas de rejeu de l'historique
+      lastId.current = max;
       return;
     }
     const fresh = newMessages(messages, lastId.current);
     lastId.current = max;
-    if (fresh.length === 0) return;
-    const added = fresh.slice(-6).map((m) => ({ key: `${m.id}`, agent: m.agent }));
-    setPulses((p) => [...p, ...added]);
-    const ids = new Set(added.map((a) => a.key));
-    const t = setTimeout(() => setPulses((p) => p.filter((x) => !ids.has(x.key))), 2000);
-    return () => clearTimeout(t);
+    if (fresh.length) setFlashes((f) => [...f.filter((x) => performance.now() - x.at < 2500), ...fresh.slice(-8).map((m) => ({ agent: m.agent, at: performance.now() }))]);
   }, [messages]);
 
-  useEffect(() => {
-    if (heartbeatAt && lastBeat.current && heartbeatAt !== lastBeat.current) setWave((w) => w + 1);
-    lastBeat.current = heartbeatAt;
-  }, [heartbeatAt]);
-
+  const pos = layout(reduce ? 0 : now);
+  const elapsed = cycleStart == null ? -1 : now - cycleStart;
+  const running = elapsed >= 0 && elapsed <= CYCLE_MS;
+  const packets = running ? packetsAt(elapsed) : [];
+  const glowing = running ? activeNodes(elapsed) : new Set<Node>();
+  const phase = running ? phaseAt(elapsed) : null;
+  const fetching = running && elapsed >= 1000 && elapsed <= 3100;
+  const sweep = ((now / 4000) % 1) * 360;
   const activity = agentActivity(messages, new Date());
-  const info = selected ? AGENTS[selected] : null;
+  const info = selected && selected in AGENTS ? AGENTS[selected] : null;
   const last = selected ? activity.get(selected)?.last : null;
-  const color = selected ? (COLORS[selected] ?? "#22d3ee") : "#22d3ee";
+  const live = mode === "direct";
+
+  const toggle = (id: Node) => setSelected((s) => (s === id ? null : id));
 
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-md select-none" role="img" aria-label="Le cœur NEXUS et ses agents">
+      <div className="mb-2 flex items-center justify-between text-[11px]">
+        <span className={`flex items-center gap-1.5 font-semibold tracking-wider uppercase ${live ? "text-emerald-400" : "text-amber-300"}`}>
+          <span className={`h-2 w-2 rounded-full bg-current ${live ? "nx-blink" : ""}`} />
+          {live ? "En direct" : "Aperçu"}
+        </span>
+        <span className="mono text-slate-500">{iterations == null ? "" : `cycle n° ${iterations.toLocaleString("fr-FR")}`}</span>
+      </div>
+
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto w-full max-w-md touch-manipulation select-none" role="img" aria-label="Le cœur NEXUS, ses agents et les sources de prix, en mouvement">
         <defs>
-          <radialGradient id="hub" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.55" />
+          <radialGradient id="nx-core" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.6" />
+            <stop offset="60%" stopColor="#22d3ee" stopOpacity="0.08" />
             <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id="nx-sweep" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0" />
+            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.28" />
+          </linearGradient>
+          <filter id="nx-glow" x="-100%" y="-100%" width="300%" height="300%">
+            <feGaussianBlur stdDeviation="3" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
-        <circle cx={CX} cy={CY} r={R + 26} fill="none" stroke="rgba(148,163,184,0.12)" strokeDasharray="2 6" />
-        <circle cx={CX} cy={CY} r={R - 52} fill="none" stroke="rgba(148,163,184,0.08)" />
-        {wave > 0 ? <circle key={wave} cx={CX} cy={CY} r={R + 20} fill="none" stroke="#22d3ee" strokeWidth="1.5" className="nx-wave" /> : null}
 
-        {RING.map((id, i) => {
-          const p = position(i);
+        {STARS.map((s, i) => (
+          <circle key={i} cx={s.x} cy={s.y} r={s.s} fill="#cbd5e1" opacity={0.35} className="nx-blink" style={{ animationDelay: `${s.d}s`, animationDuration: "3.2s" }} />
+        ))}
+
+        {/* orbites */}
+        <circle cx={C} cy={C} r={R_SOURCES} fill="none" stroke="rgba(148,163,184,0.12)" strokeDasharray="1 7" />
+        <circle cx={C} cy={C} r={R_AGENTS} fill="none" stroke="rgba(34,211,238,0.14)" />
+        <circle cx={C} cy={C} r={R_AGENTS - 48} fill="none" stroke="rgba(148,163,184,0.07)" />
+
+        {/* balayage radar autour du cœur */}
+        {!reduce ? (
+          <g transform={`rotate(${sweep} ${C} ${C})`} opacity={live || running ? 1 : 0.5}>
+            <path d={`M ${C} ${C} L ${C + R_AGENTS} ${C} A ${R_AGENTS} ${R_AGENTS} 0 0 0 ${C + R_AGENTS * Math.cos(-0.5)} ${C + R_AGENTS * Math.sin(-0.5)} Z`} fill="url(#nx-sweep)" />
+          </g>
+        ) : null}
+
+        {/* liaisons cœur → agents */}
+        {RING.map((id) => (
+          <line key={`l-${id}`} x1={C} y1={C} x2={pos[id].x} y2={pos[id].y} stroke={COLORS[id]} strokeOpacity={glowing.has(id) ? 0.7 : 0.18} strokeWidth="1" className="nx-flow" />
+        ))}
+        {/* liaisons marché → sources, visibles quand il va chercher les prix */}
+        {SOURCES.map((id) => (
+          <line
+            key={`s-${id}`}
+            x1={pos.market.x}
+            y1={pos.market.y}
+            x2={pos[id].x}
+            y2={pos[id].y}
+            stroke={COLORS[id]}
+            strokeOpacity={fetching ? 0.55 : 0.07}
+            strokeWidth="1"
+            strokeDasharray="3 5"
+          />
+        ))}
+
+        {/* cœur */}
+        <circle cx={C} cy={C} r={58} fill="url(#nx-core)" className="nx-breathe" />
+        {running && elapsed < 1400 ? (
+          <circle cx={C} cy={C} r={30 + (elapsed / 1400) * 120} fill="none" stroke="#22d3ee" strokeOpacity={1 - elapsed / 1400} strokeWidth="1.5" />
+        ) : null}
+        <circle cx={C} cy={C} r={30} fill="#0b1220" stroke="#22d3ee" strokeWidth={glowing.has("core") ? 2.5 : 1.5} filter={glowing.has("core") ? "url(#nx-glow)" : undefined} />
+        <g onClick={() => toggle("core")} style={{ cursor: "pointer" }}>
+          <circle cx={C} cy={C} r={30} fill="transparent" />
+          <text x={C} y={C - 2} textAnchor="middle" fontSize="10" fill="#67e8f9" fontWeight="700" letterSpacing="2">
+            NEXUS
+          </text>
+          <text x={C} y={C + 11} textAnchor="middle" fontSize="7" fill="#94a3b8">
+            cœur
+          </text>
+        </g>
+
+        {/* sources de prix réelles */}
+        {SOURCES.map((id) => {
+          const p = pos[id];
+          const on = glowing.has(id);
           return (
-            <line
-              key={`l-${id}`}
-              x1={CX}
-              y1={CY}
-              x2={p.x}
-              y2={p.y}
-              stroke={COLORS[id]}
-              strokeOpacity={engineOn ? 0.45 : 0.15}
-              strokeWidth="1"
-              className={engineOn ? "nx-flow" : undefined}
-            />
+            <g key={id}>
+              <circle cx={p.x} cy={p.y} r={on ? 9 : 7} fill="#0b1220" stroke={COLORS[id]} strokeWidth="1.2" filter={on ? "url(#nx-glow)" : undefined} />
+              <circle cx={p.x} cy={p.y} r={2.2} fill={COLORS[id]} />
+              <text x={p.x} y={p.y + (p.y < C ? -13 : 20)} textAnchor="middle" fontSize="8.5" fill="#94a3b8">
+                {SOURCE_LABELS[id]}
+              </text>
+            </g>
           );
         })}
 
-        <circle cx={CX} cy={CY} r={44} fill="url(#hub)" className={engineOn ? "nx-breathe" : undefined} />
-        <circle cx={CX} cy={CY} r={26} fill="#0b1220" stroke="#22d3ee" strokeWidth="1.5" />
-        <text x={CX} y={CY - 1} textAnchor="middle" fontSize="9" fill="#67e8f9" fontWeight="600" letterSpacing="1.5">
-          NEXUS
-        </text>
-        <text x={CX} y={CY + 10} textAnchor="middle" fontSize="7" fill="#94a3b8">
-          cœur
-        </text>
-
+        {/* agents */}
         {RING.map((id, i) => {
-          const p = position(i);
+          const p = pos[id];
           const c = COLORS[id] ?? "#22d3ee";
-          const active = pulses.some((x) => x.agent === id);
+          const on = glowing.has(id);
+          const flash = flashes.some((f) => f.agent === id && now - f.at < 2000);
+          const flashAge = Math.min(1, ...flashes.filter((f) => f.agent === id).map((f) => (now - f.at) / 2000));
           return (
             <g
               key={id}
@@ -115,36 +268,80 @@ export function Constellation({ messages, heartbeatAt, engineOn }: { messages: A
               tabIndex={0}
               aria-label={`${AGENTS[id]?.label} : ${AGENTS[id]?.role}`}
               style={{ cursor: "pointer" }}
-              onClick={() => setSelected((s) => (s === id ? null : id))}
+              onClick={() => toggle(id)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setSelected((s) => (s === id ? null : id));
+                if (e.key === "Enter" || e.key === " ") toggle(id);
               }}
             >
-              {active ? <circle cx={p.x} cy={p.y} r={17} fill="none" stroke={c} strokeWidth="2" className="nx-ring" /> : null}
-              <circle cx={p.x} cy={p.y} r={24} fill="transparent" />
+              {flash ? <circle cx={p.x} cy={p.y} r={18 + flashAge * 26} fill="none" stroke={c} strokeOpacity={1 - flashAge} strokeWidth="2" /> : null}
+              <circle cx={p.x} cy={p.y} r={26} fill="transparent" />
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={17}
+                r={on ? 20 : 17}
                 fill="#0b1220"
                 stroke={c}
-                strokeWidth={selected === id ? 2.5 : 1.4}
-                className={engineOn ? "nx-breathe" : undefined}
-                style={{ animationDelay: `${i * 0.5}s` }}
+                strokeWidth={selected === id ? 2.6 : on ? 2.2 : 1.3}
+                filter={on ? "url(#nx-glow)" : undefined}
               />
-              <circle cx={p.x} cy={p.y} r={4} fill={c} />
-              <text x={p.x} y={p.y + (p.y < CY ? -26 : 33)} textAnchor="middle" fontSize="10" fill="#cbd5e1">
+              <circle cx={p.x} cy={p.y} r={on ? 6 : 4} fill={c} className="nx-breathe" style={{ animationDelay: `${i * 0.45}s` }} />
+              {id === "learning" && !reduce
+                ? [0, 1, 2].map((k) => {
+                    const a = now / 900 + (k * 2 * Math.PI) / 3;
+                    return <circle key={k} cx={p.x + 25 * Math.cos(a)} cy={p.y + 25 * Math.sin(a)} r={1.8} fill={c} opacity={0.85} />;
+                  })
+                : null}
+              <text x={p.x} y={p.y + (p.y < C ? -27 : 35)} textAnchor="middle" fontSize="10" fill={on ? "#f8fafc" : "#cbd5e1"} fontWeight={on ? 600 : 400}>
                 {AGENTS[id]?.label}
               </text>
             </g>
           );
         })}
+
+        {/* paquets de données en route, avec traînée */}
+        {packets.map((pk) => {
+          const a = pos[pk.from];
+          const b = pos[pk.to];
+          const ctrl = control(a, b);
+          return (
+            <g key={pk.key}>
+              {[0.12, 0.08, 0.04].map((lag, k) => {
+                const q = curvePoint(a, b, ctrl, Math.max(0, pk.progress - lag));
+                return <circle key={k} cx={q.x} cy={q.y} r={1.2 + k * 0.6} fill={pk.color} opacity={0.15 + k * 0.15} />;
+              })}
+              {(() => {
+                const q = curvePoint(a, b, ctrl, pk.progress);
+                return <circle cx={q.x} cy={q.y} r={4.6} fill={pk.color} filter="url(#nx-glow)" />;
+              })()}
+            </g>
+          );
+        })}
       </svg>
 
-      <div className="mt-2 min-h-24 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
+      {/* ce qui se passe, en clair */}
+      <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <div className="mb-2 flex gap-1">
+          {PHASES.map((p) => (
+            <span
+              key={p.start}
+              className="h-1 flex-1 rounded-full transition-colors duration-300"
+              style={{ background: phase && phase.start >= p.start ? (COLORS[p.agent] ?? "#22d3ee") : "rgba(148,163,184,0.15)" }}
+            />
+          ))}
+        </div>
+        <p key={phase?.start ?? "idle"} className="nx-in min-h-10 text-xs leading-relaxed text-slate-200">
+          {phase
+            ? phase.text
+            : live
+              ? "En attente du prochain cycle : le moteur envoie un signal de vie environ chaque minute."
+              : "Le moteur est à l'arrêt : ce cycle est une illustration fidèle de la chaîne réelle. Il passera en direct dès que le serveur tournera."}
+        </p>
+      </div>
+
+      <div className="mt-2 min-h-20 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
         {info && selected ? (
           <div className="nx-in">
-            <p className="font-medium" style={{ color }}>
+            <p className="font-medium" style={{ color: COLORS[selected] }}>
               {info.label} <span className="text-slate-400">· {info.role}</span>
             </p>
             <p className="mt-1 text-xs leading-relaxed text-slate-300">{info.detail}</p>
@@ -155,8 +352,9 @@ export function Constellation({ messages, heartbeatAt, engineOn }: { messages: A
           </div>
         ) : (
           <p className="text-xs leading-relaxed text-slate-400">
-            Touche un agent pour comprendre son rôle. Les traits qui défilent montrent un moteur en marche ; un anneau s&apos;allume quand un
-            agent publie, et une onde part du cœur à chaque cycle d&apos;environ une minute.
+            Touche un agent ou le cœur pour comprendre son rôle. Les agents tournent autour du cœur ; à chaque cycle, des paquets de données
+            circulent dans l&apos;ordre réel : le Marché va chercher les prix chez Coinbase, Kraken et CoinGecko, puis la décision remonte la
+            chaîne jusqu&apos;au Portefeuille, toujours après le Risque.
           </p>
         )}
       </div>

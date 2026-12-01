@@ -63,7 +63,7 @@ jobs:
         run: |
           {
             echo "NEXUS_DATABASE_URL=$DB_URL"
-            echo "NEXUS_PORTFOLIOS=utilisateur-1,utilisateur-2"
+            echo "NEXUS_PORTFOLIOS=utilisateur-1"
             [ -z "$TELEGRAM_TOKEN" ] || echo "NEXUS_TELEGRAM_BOT_TOKEN=$TELEGRAM_TOKEN"
             [ -z "$TELEGRAM_CHAT" ] || echo "NEXUS_TELEGRAM_CHAT_ID=$TELEGRAM_CHAT"
             [ -z "$VAPID_KEY" ] || echo "NEXUS_VAPID_PRIVATE_KEY=$VAPID_KEY"

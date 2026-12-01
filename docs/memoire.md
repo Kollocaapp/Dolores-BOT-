@@ -7,6 +7,11 @@ Dernière mise à jour : 1er décembre 2026.
 - Ajout hors phases : refonte du panel « salle de contrôle » + **Laboratoire d'entraînement** (voir `docs/phases/phase-labo.md`). Migration `20261207090000_lab.sql`.
 - Panel en ligne sur Vercel, base Supabase `NEXUS-BOT` (RLS partout, 2FA imposée par la base). Aucun secret dans le dépôt.
 
+## Décisions du 1er décembre 2026
+- Un seul compte partagé (admin, 2FA active) ; l'autre compte est supprimé.
+- Un seul portefeuille fictif commun : `utilisateur-1` (le portefeuille 2 et ses données sont supprimés, configuration par défaut mise à jour).
+- Panel : constellation animée en direct (agents en orbite, Marché qui va chercher les prix chez Coinbase, Kraken et CoinGecko, paquets de données dans l'ordre réel de la chaîne). Sans moteur actif, l'animation est marquée « Aperçu ».
+
 ## À faire demain (2 décembre 2026)
 1. Louer le serveur cloud puis suivre `docs/serveur.md` : `infra/server/setup.sh`, 3 secrets GitHub (`NEXUS_DEPLOY_HOST`, `NEXUS_DEPLOY_HOST_KEY`, `NEXUS_DEPLOY_SSH_KEY`), workflow « Déploiement du moteur », puis variable de dépôt `NEXUS_SERVER_ACTIVE=true`.
 2. Générer une nouvelle paire VAPID sur le serveur (`nexus-engine vapid`), mettre la clé publique dans Vercel (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`), la clé privée dans l'environnement du moteur.
