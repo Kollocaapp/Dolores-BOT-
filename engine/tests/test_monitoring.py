@@ -350,3 +350,20 @@ def test_telegram_settings_go_together():
         {**base, "NEXUS_TELEGRAM_BOT_TOKEN": "tok-secret", "NEXUS_TELEGRAM_CHAT_ID": "1"}
     )
     assert "tok-secret" not in repr(s)
+
+
+def test_iteration_duration_is_logged_and_slow_ones_warn(caplog, monkeypatch):
+    import nexus_engine.monitoring.supervisor as sup_module
+
+    store = FakeEngineStore()
+    fresh(store)
+    sup = supervisor(store, FakeCollector())
+    caplog.set_level(logging.INFO)
+    sup.iterate()
+    record = next(r for r in caplog.records if r.getMessage() == "itération du superviseur")
+    assert "duration_s" in record.fields and record.fields["duration_s"] < 5
+    assert not any(r.getMessage() == "itération lente" for r in caplog.records)
+
+    monkeypatch.setattr(sup_module, "SLOW_ITERATION_S", -1)
+    sup.iterate()
+    assert any(r.getMessage() == "itération lente" for r in caplog.records)

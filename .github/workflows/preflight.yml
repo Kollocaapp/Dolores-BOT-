@@ -1,0 +1,92 @@
+name: Test à blanc du moteur (Supabase)
+
+# Lancé à la main, AVANT de mettre le moteur sur un serveur : fait tourner le vrai moteur
+# pendant environ 75 secondes contre la vraie base, avec une itération toutes les 10 secondes,
+# puis mesure la durée des itérations et la latence de la base. Sans danger : tout est simulé.
+# Une itération doit rester bien sous 60 s pour que la cadence soit tenue en production.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Faire tourner le moteur 75 secondes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXUS_ENV: production
+      NEXUS_DATABASE_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      NEXUS_ITERATION_SECONDS: "10"
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/pyproject.toml
+
+      - name: Vérifier le secret
+        run: '[ -n "$NEXUS_DATABASE_URL" ] || { echo "Secret NEXUS_SUPABASE_DB_URL absent." >&2; exit 1; }'
+
+      - name: Installer le moteur
+        run: pip install -q ./engine
+
+      - name: Latence de la base (10 requêtes)
+        run: |
+          python3 - <<'PY'
+          import os, statistics, time, psycopg
+          samples = []
+          for _ in range(10):
+              t = time.monotonic()
+              with psycopg.connect(os.environ["NEXUS_DATABASE_URL"], connect_timeout=10) as c:
+                  c.execute("select 1")
+              samples.append((time.monotonic() - t) * 1000)
+          line = f"Connexion + requête : médiane {statistics.median(samples):.0f} ms, pire {max(samples):.0f} ms"
+          print(line)
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(f"### Latence de la base\n{line}\n\n")
+          PY
+
+      - name: Faire tourner le moteur 75 secondes
+        run: |
+          set +e
+          timeout -s TERM 75 nexus-engine run 2>&1 | tee run.log
+          echo "code de sortie du moteur : ${PIPESTATUS[0]} (124 = arrêt demandé après 75 s, normal)"
+
+      - name: Mesurer
+        run: |
+          python3 - <<'PY'
+          import json, os, statistics
+          lines = [json.loads(l) for l in open("run.log") if l.startswith("{")]
+          iters = [l for l in lines if l["msg"] == "itération du superviseur"]
+          errors = [l for l in lines if l["level"] in ("ERROR", "CRITICAL")]
+          warms = [l for l in lines if l["msg"] == "préchauffage"]
+          out = ["### Moteur, 75 secondes contre la vraie base"]
+          out.append(f"- Itérations terminées : **{len(iters)}** ; erreurs : **{len(errors)}** ; itérations lentes : "
+                     f"{sum(1 for l in lines if l['msg'] == 'itération lente')}")
+          if iters:
+              d = [l["duration_s"] for l in iters]
+              out.append(f"- Durée d'une itération : médiane **{statistics.median(d):.1f} s**, pire **{max(d):.1f} s** (limite de sécurité : 45 s)")
+              last = iters[-1]
+              out.append(f"- État du moteur : {last['state']} ; décisions {last.get('decisions', 0)}, refus {last.get('vetoes', 0)}, erreurs {last.get('errors', 0)}")
+          for e in errors[:5]:
+              out.append(f"- ERREUR : {e['msg']} {e.get('error', '')}")
+          text = "\n".join(out)
+          print(text)
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(text + "\n")
+          ok = bool(iters) and not errors and max(l["duration_s"] for l in iters) < 45
+          raise SystemExit(0 if ok else 1)
+          PY
+
+      - name: Vérifier le battement de cœur
+        run: |
+          age="$(psql "$NEXUS_DATABASE_URL" -Atc "select extract(epoch from now() - last_seen)::int from public.heartbeats where engine_id = 'nexus-engine'")"
+          echo "Dernier battement de cœur : il y a ${age} s"
+          [ "$age" -lt 120 ]
