@@ -1,0 +1,86 @@
+name: Déploiement du moteur (serveur)
+
+# Lancé à la main. Envoie le code sur le serveur, construit l'image SUR le serveur (aucun souci
+# de type de processeur), écrit la configuration à partir des secrets GitHub, redémarre le
+# moteur, puis vérifie qu'il écrit bien son battement de cœur. Aucun secret ne reste dans le
+# dépôt ; le fichier .env du serveur n'est lisible que par son utilisateur.
+#
+# Secrets requis : NEXUS_DEPLOY_HOST, NEXUS_DEPLOY_HOST_KEY, NEXUS_DEPLOY_SSH_KEY,
+# NEXUS_SUPABASE_DB_URL. Facultatifs : NEXUS_TELEGRAM_BOT_TOKEN, NEXUS_TELEGRAM_CHAT_ID,
+# NEXUS_VAPID_PRIVATE_KEY, NEXUS_COINGECKO_API_KEY.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Déployer sur le serveur
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HOST: ${{ secrets.NEXUS_DEPLOY_HOST }}
+      HOST_KEY: ${{ secrets.NEXUS_DEPLOY_HOST_KEY }}
+      SSH_KEY: ${{ secrets.NEXUS_DEPLOY_SSH_KEY }}
+      DB_URL: ${{ secrets.NEXUS_SUPABASE_DB_URL }}
+      TELEGRAM_TOKEN: ${{ secrets.NEXUS_TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT: ${{ secrets.NEXUS_TELEGRAM_CHAT_ID }}
+      VAPID_KEY: ${{ secrets.NEXUS_VAPID_PRIVATE_KEY }}
+      COINGECKO_KEY: ${{ secrets.NEXUS_COINGECKO_API_KEY }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier les secrets
+        run: |
+          for name in HOST HOST_KEY SSH_KEY DB_URL; do
+            [ -n "${!name}" ] || { echo "Secret manquant : $name (voir docs/serveur.md)." >&2; exit 1; }
+          done
+
+      - name: Préparer la connexion SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # L'empreinte du serveur est fixée par le secret : pas de confiance au premier contact.
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > ~/.ssh/known_hosts
+          printf 'Host target\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n' "$HOST" > ~/.ssh/config
+          ssh target 'echo connexion ok'
+
+      - name: Envoyer le code et construire l'image sur le serveur
+        run: |
+          tag="${GITHUB_SHA::12}"
+          git archive --format=tar.gz -o /tmp/nexus-src.tar.gz HEAD engine infra
+          scp /tmp/nexus-src.tar.gz target:/tmp/nexus-src.tar.gz
+          ssh target "set -e; rm -rf /opt/nexus/src && mkdir -p /opt/nexus/src && tar -xzf /tmp/nexus-src.tar.gz -C /opt/nexus/src && rm /tmp/nexus-src.tar.gz && docker build -q -f /opt/nexus/src/infra/docker/engine.Dockerfile -t nexus-engine:$tag /opt/nexus/src/engine && cp /opt/nexus/src/infra/server/docker-compose.prod.yml /opt/nexus/docker-compose.yml"
+          echo "NEXUS_IMAGE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Écrire la configuration (lisible par l'utilisateur seul)
+        run: |
+          {
+            echo "NEXUS_DATABASE_URL=$DB_URL"
+            echo "NEXUS_PORTFOLIOS=utilisateur-1,utilisateur-2"
+            [ -z "$TELEGRAM_TOKEN" ] || echo "NEXUS_TELEGRAM_BOT_TOKEN=$TELEGRAM_TOKEN"
+            [ -z "$TELEGRAM_CHAT" ] || echo "NEXUS_TELEGRAM_CHAT_ID=$TELEGRAM_CHAT"
+            [ -z "$VAPID_KEY" ] || echo "NEXUS_VAPID_PRIVATE_KEY=$VAPID_KEY"
+            [ -z "$COINGECKO_KEY" ] || echo "NEXUS_COINGECKO_API_KEY=$COINGECKO_KEY"
+          } | ssh target 'umask 077 && cat > /opt/nexus/.env'
+
+      - name: Démarrer le moteur
+        run: |
+          ssh target "cd /opt/nexus && NEXUS_IMAGE_TAG=$NEXUS_IMAGE_TAG docker compose up -d --remove-orphans && docker image prune -f >/dev/null"
+
+      - name: Vérifier que le moteur écrit son battement de cœur
+        run: |
+          for i in $(seq 1 24); do
+            age="$(psql "$DB_URL" -Atc "select coalesce(extract(epoch from now() - last_seen)::int, 99999) from public.heartbeats where engine_id = 'nexus-engine'" 2>/dev/null || echo 99999)"
+            if [ "${age:-99999}" -lt 150 ]; then echo "Moteur actif : dernier signal il y a ${age} s."; exit 0; fi
+            echo "En attente du premier signal (${age} s)…"; sleep 10
+          done
+          echo "Le moteur n'a pas écrit de signal. Journaux du conteneur :" >&2
+          ssh target 'cd /opt/nexus && docker compose logs --tail 40 engine' >&2 || true
+          exit 1

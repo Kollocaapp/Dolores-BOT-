@@ -1,0 +1,33 @@
+# Moteur NEXUS en production. Déployé par .github/workflows/deploy.yml dans /opt/nexus.
+# Le fichier .env (secrets) est écrit par le déploiement : jamais versionné.
+name: nexus
+
+services:
+  engine:
+    image: nexus-engine:${NEXUS_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NEXUS_ENV: production
+      NEXUS_SIMULATION_ONLY: "true"
+    # Durcissement : aucun port ouvert, système de fichiers en lecture seule, aucun droit Linux.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "nexus-engine", "check"]
+      interval: 5m
+      timeout: 30s
+      retries: 3
+      start_period: 2m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

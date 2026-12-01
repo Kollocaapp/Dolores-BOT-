@@ -4,7 +4,7 @@ name: Watchdog (moteur silencieux)
 # alerte (table alerts, Telegram si configuré) et échec du job, ce qui déclenche aussi
 # l'e-mail de GitHub. Une seule alerte par heure tant que le silence dure.
 #
-# Désactivé tant que la variable de dépôt NEXUS_WATCHDOG_ENABLED ne vaut pas « true »
+# Désactivé tant que la variable de dépôt NEXUS_SERVER_ACTIVE ne vaut pas « true »
 # (à activer quand le moteur tourne sur un serveur permanent).
 on:
   schedule:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   watchdog:
     name: Vérifier le battement de cœur
-    if: vars.NEXUS_WATCHDOG_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    if: vars.NEXUS_SERVER_ACTIVE == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
