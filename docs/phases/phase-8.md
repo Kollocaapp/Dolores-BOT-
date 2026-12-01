@@ -31,8 +31,19 @@ Aucune clé secrète n'est dans Vercel : ni le mot de passe de la base, ni la cl
 - **Équipe « Kolloca » :** le cahier prévoit une infrastructure indépendante de Kolloca. Le projet `nexus-panel` est séparé des autres projets de l'équipe, mais partage son compte. À revoir si une équipe dédiée est créée.
 - **Aperçus :** protégés par Vercel ; une personne sans accès à l'équipe ne peut pas les ouvrir.
 
+## Kit de déploiement du moteur (prêt, en attente du serveur)
+
+| Élément | Emplacement |
+|---|---|
+| Préparation du serveur (Docker, pare-feu, mises à jour, utilisateur de déploiement) | `infra/server/setup.sh` |
+| Configuration de production durcie | `infra/server/docker-compose.prod.yml` |
+| Déploiement depuis GitHub, avec vérification du battement de cœur | `.github/workflows/deploy.yml` |
+| Guide pas à pas | `docs/serveur.md` |
+
+Testé : l'image tourne avec exactement les restrictions de production (système en lecture seule, aucun droit Linux, mémoire limitée), 45 secondes sans erreur, arrêt propre sur signal. Non testé : le script d'installation et le déploiement lui-même, faute de serveur.
+
 ## Reste à faire
 
-1. **Serveur du moteur** : ordinateur allumé en continu, ou serveur payant ou Oracle quand une carte sera disponible.
+1. **Serveur du moteur** : un VPS, avec `docs/serveur.md`.
 2. **Réglages Supabase de la phase 3** et création des deux comptes, pour tester la connexion avec 2FA sur le panel en ligne.
 3. **Test réel** : chaque utilisateur se connecte et active sa 2FA (critère de la phase 4).

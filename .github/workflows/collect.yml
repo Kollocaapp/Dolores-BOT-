@@ -1,7 +1,8 @@
 name: Collecte des cours (Supabase)
 
-# Solution transitoire jusqu'au serveur permanent (phase 8) : toutes les heures,
-# récupère les bougies récentes de Coinbase et les écrit dans Supabase.
+# Solution transitoire jusqu'au serveur permanent : toutes les heures, récupère les bougies
+# récentes de Coinbase et les écrit dans Supabase. DÉSACTIVÉE automatiquement dès que la variable
+# de dépôt NEXUS_SERVER_ACTIVE vaut « true » : le moteur du serveur collecte alors lui-même.
 # Les fenêtres se chevauchent : un passage retardé ou manqué ne crée pas de trou,
 # et l'insertion idempotente évite tout doublon.
 on:
@@ -19,6 +20,7 @@ concurrency:
 jobs:
   collect:
     name: Collecter les bougies
+    if: github.event_name == 'workflow_dispatch' || vars.NEXUS_SERVER_ACTIVE != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

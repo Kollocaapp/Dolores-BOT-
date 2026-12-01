@@ -88,3 +88,12 @@ def test_push_subscriptions_are_read_and_expired_ones_deleted(store):
     finally:
         with psycopg.connect(DB_URL, autocommit=True) as conn:
             conn.execute("delete from auth.users where id = %s", (uid,))
+
+
+def test_report_queries_run_on_real_database(store):
+    now = datetime.now(UTC)
+    assert isinstance(store.snapshot_minutes(now - timedelta(days=1)), list)
+    assert isinstance(store.live_candle_lags(now - timedelta(days=1)), list)
+    assert store.total_orders() >= 0
+    assert store.orders_without_explanation() >= 0
+    assert store.inconsistent_backtests() >= 0

@@ -247,6 +247,8 @@ def _build_parser() -> argparse.ArgumentParser:
         p.add_argument("--days", type=int, default=90, help="profondeur d'historique en jours")
         p.add_argument("--hours", type=int, default=None, help="profondeur en heures (prioritaire)")
 
+    report_p = sub.add_parser("report", help="rapport de validation de la V1 (critères mesurables)")
+    report_p.add_argument("--days", type=int, default=30, help="fenêtre d'analyse en jours")
     sub.add_parser("vapid", help="générer une paire de clés pour les notifications push")
     sub.add_parser("check", help="vérifier la configuration et la base, sans rien exécuter")
     sub.add_parser("stop", help="arrêt d'urgence (même file que le panel)")
@@ -351,6 +353,16 @@ def _cmd_control(settings: Settings, command: str) -> int:
     return EXIT_OK if status == "done" else EXIT_UNHEALTHY
 
 
+def _cmd_report(settings: Settings, days: int) -> int:
+    from nexus_engine.monitoring.report import build_report, render
+    from nexus_engine.monitoring.repository import PostgresEngineStore
+
+    now = datetime.now(UTC)
+    store = PostgresEngineStore(settings.database_url)
+    print(render(build_report(store, now, days), now, days))
+    return EXIT_OK
+
+
 def _cmd_watchdog(settings: Settings) -> int:
     from nexus_engine.market.sources import make_http_client
     from nexus_engine.monitoring.notifier import make_notifier
@@ -393,6 +405,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_backfill(settings, args)
     if command == "backtest":
         return _cmd_backtest(settings, args)
+    if command == "report":
+        return _cmd_report(settings, args.days)
     if command == "check":
         healthy = run_iteration(settings, check_database)
         return EXIT_OK if healthy else EXIT_UNHEALTHY

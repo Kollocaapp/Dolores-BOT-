@@ -71,16 +71,34 @@ def load_candles(
         return [Candle(*row) for row in cur.fetchall()]
 
 
+# Anomalies liées à UNE bougie précise : la même anomalie relue ne s'enregistre qu'une fois.
+# Les autres (source en erreur, écart de prix, retard) se répètent légitimement et restent tracées.
+CANDLE_BOUND_KINDS = ("gap", "invalid_candle", "outlier")
+
+
 def insert_quality_events(conn: psycopg.Connection, issues: Sequence[QualityIssue]) -> int:
-    if not issues:
-        return 0
+    """Enregistre les anomalies. Retourne le nombre de lignes réellement ajoutées."""
+    added = 0
     with conn.cursor() as cur:
-        cur.executemany(
-            "insert into public.data_quality_events (source, pair, kind, detail) "
-            "values (%s, %s, %s, %s)",
-            [(i.source, i.pair, i.kind, Jsonb(i.detail)) for i in issues],
-        )
-    return len(issues)
+        for issue in issues:
+            values = (issue.source, issue.pair, issue.kind, Jsonb(issue.detail))
+            if issue.kind in CANDLE_BOUND_KINDS:
+                cur.execute(
+                    "insert into public.data_quality_events (source, pair, kind, detail) "
+                    "select %s, %s, %s, %s where not exists ("
+                    "select 1 from public.data_quality_events "
+                    "where kind = %s and source is not distinct from %s "
+                    "and pair is not distinct from %s and detail = %s)",
+                    (*values, issue.kind, issue.source, issue.pair, Jsonb(issue.detail)),
+                )
+            else:
+                cur.execute(
+                    "insert into public.data_quality_events (source, pair, kind, detail) "
+                    "values (%s, %s, %s, %s)",
+                    values,
+                )
+            added += cur.rowcount
+    return added
 
 
 def insert_backtest_run(conn: psycopg.Connection, report: dict[str, Any]) -> int:

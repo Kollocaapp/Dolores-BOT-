@@ -46,6 +46,7 @@ nexus-engine check                                    # configuration et base, r
 nexus-engine stop | resume                            # arrêt d'urgence / relance (file commands)
 nexus-engine watchdog                                 # alerte si silence > 10 min
 nexus-engine vapid                                    # paire de clés des notifications push
+nexus-engine report --days 30                         # rapport de validation de la V1
 
 # Base locale (variables PG* ou DATABASE_URL) : shim Supabase d'abord, jamais sur le vrai projet
 psql "$NEXUS_DATABASE_URL" -f supabase/tests/supabase_shim.sql
@@ -54,6 +55,8 @@ supabase/scripts/check_rls.sh
 
 # Sauvegarde et restauration (jamais sur le vrai projet sans passer par les workflows)
 infra/scripts/backup.sh | restore.sh | verify_restore.sh
+
+# Serveur : infra/server/setup.sh (une fois), puis le workflow « Déploiement du moteur »
 
 # Panel
 cd web && npm ci && npm test && npm run build

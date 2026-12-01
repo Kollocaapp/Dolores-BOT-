@@ -89,6 +89,51 @@ class PostgresEngineStore(PostgresPortfolioStore):
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute("delete from public.push_subscriptions where endpoint = %s", (endpoint,))
 
+    # --- rapport de validation -----------------------------------------------------------------
+
+    def snapshot_minutes(self, since: datetime) -> list[datetime]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "select date_trunc('minute', at) from public.equity_snapshots "
+                "where at >= %s group by 1 order by 1",
+                (since,),
+            )
+            return [row[0] for row in cur.fetchall()]
+
+    def live_candle_lags(self, since: datetime) -> list[float]:
+        """Délai entre la fin d'une minute et son enregistrement (bougies reçues en direct)."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "select extract(epoch from fetched_at - (open_time + interval '60 seconds')) "
+                "from public.candles where source = 'coinbase' and interval_s = 60 "
+                "and fetched_at >= %s "
+                "and fetched_at - (open_time + interval '60 seconds') between interval '0' "
+                "and make_interval(secs => %s)",
+                (since, 300),
+            )
+            return [float(row[0]) for row in cur.fetchall()]
+
+    def total_orders(self) -> int:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("select count(*) from public.orders")
+            return int(cur.fetchone()[0])
+
+    def orders_without_explanation(self) -> int:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "select count(*) from public.orders o where not exists ("
+                "select 1 from public.journal j where j.detail ->> 'order_key' = o.order_key)"
+            )
+            return int(cur.fetchone()[0])
+
+    def inconsistent_backtests(self) -> int:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "select count(*) from (select 1 from public.backtest_runs "
+                "group by data_hash, params having count(distinct result_hash) > 1) t"
+            )
+            return int(cur.fetchone()[0])
+
     # --- alertes ---------------------------------------------------------------------------
 
     def insert_alert(self, level: str, source: str, message: str, notified: bool) -> None:

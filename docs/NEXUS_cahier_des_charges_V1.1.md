@@ -434,11 +434,11 @@ Pour chaque point, le **défaut proposé** permet de démarrer la phase 0 sans a
 | D5 | Fréquence d'itération | 60 secondes | 2 | Proposé |
 | D6 | Paramètres de simulation (capital, frais, glissement, positions, stop-loss, perte max.) | Valeurs de la section 6 | 2 | Proposé |
 | D7 | Sources de données | Bougies Coinbase (principale) et Kraken (secours) ; prix de référence CoinGecko | 1 | Appliqué |
-| D8 | Matériel pour l'IA locale | Aucun : IA locale reportée | 10 | Proposé |
+| D8 | Matériel pour l'IA locale | Aucun : phase 10 reportée | 10 | Appliqué |
 | D9 | Grok | Reporté en V2 | — | Proposé |
 | D10 | Langue de l'interface | Français seul en V1 | 4 | Proposé |
 | D11 | Conservation des données | Journaux 90 jours ; historique de marché conservé ; suppression de compte sur demande (conformité RGPD à vérifier) | 7 | **Ouvert** |
-| D12 | Hébergement du moteur | Oracle Cloud Always Free, région européenne | 8 | Proposé |
+| D12 | Hébergement du moteur | **Serveur cloud (VPS) choisi par Andreas le 1er décembre 2026** ; fournisseur à confirmer. Oracle écarté (carte bancaire). | 8 | Appliqué |
 | D13 | Canal d'alerte | Telegram | 6 | Proposé |
 | D14 | Fournisseur de stockage des sauvegardes | Artefacts GitHub chiffrés, 30 jours (gratuit, sans carte) | 7 | Appliqué |
 | D15 | Gestion des comptes Vercel, Supabase, Oracle, GitHub | Andreas (administrateur) | 0 | **Ouvert** |
