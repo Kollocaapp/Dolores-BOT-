@@ -1,10 +1,66 @@
 @import "tailwindcss";
 
+/* Le panel est toujours sombre : style « salle de contrôle ». */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
+  --nx-bg: #070b14;
+  --nx-line: rgba(148, 163, 184, 0.16);
+  --nx-cyan: #22d3ee;
+  --nx-green: #34d399;
+  --nx-violet: #a78bfa;
+  --nx-amber: #fbbf24;
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  color: #e5e9f2;
+  background:
+    radial-gradient(900px 500px at 15% -10%, rgba(34, 211, 238, 0.09), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(167, 139, 250, 0.1), transparent 60%),
+    var(--nx-bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Animations de la constellation. Désactivées pour qui demande moins de mouvement. */
+@keyframes nx-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes nx-ring {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+@keyframes nx-wave {
+  0% { opacity: 0.5; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes nx-dash {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes nx-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes nx-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.nx-breathe { animation: nx-breathe 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.nx-ring { animation: nx-ring 1.8s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+.nx-wave { animation: nx-wave 2.4s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+.nx-flow { stroke-dasharray: 4 8; animation: nx-dash 1.6s linear infinite; }
+.nx-blink { animation: nx-blink 1.4s ease-in-out infinite; }
+.nx-in { animation: nx-in 0.35s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-breathe, .nx-ring, .nx-wave, .nx-flow, .nx-blink, .nx-in { animation: none; }
 }

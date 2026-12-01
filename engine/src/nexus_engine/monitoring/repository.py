@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
+from nexus_engine.lab.repository import LabStoreMixin
 from nexus_engine.monitoring.control import Command
 from nexus_engine.monitoring.push import PushSubscription
 from nexus_engine.portfolio.repository import PostgresPortfolioStore
@@ -15,7 +16,7 @@ STATE_KEY = "engine.state"
 REASON_KEY = "engine.state_reason"
 
 
-class PostgresEngineStore(PostgresPortfolioStore):
+class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
     # --- état du moteur ---------------------------------------------------------------------
 
     def get_engine_state(self) -> tuple[str, str | None]:

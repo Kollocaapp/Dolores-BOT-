@@ -144,3 +144,36 @@ export type Alert = {
   source: string;
   message: string;
 };
+
+export type AgentMessageRow = {
+  id: number;
+  occurred_at: string;
+  agent: string;
+  kind: string;
+  portfolio_id: string | null;
+  pair: string | null;
+  payload: Record<string, unknown>;
+};
+
+export type LabResult = {
+  pair: string;
+  variant: string;
+  label: string;
+  family: "sma" | "breakout" | "rsi" | "reference";
+  explanation: string;
+  params: Record<string, unknown>;
+  is_champion: boolean;
+  computed_at: string;
+  window_days: number;
+  in_sample_pct: number | null;
+  out_of_sample_pct: number | null;
+  fold_pcts: number[];
+  forward_pct: number | null;
+  forward_days: number | null;
+  drawdown_pct: number | null;
+  trades: number;
+  fees: number;
+  win_rate_pct: number | null;
+  score: number | null;
+  curve: number[];
+};

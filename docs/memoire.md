@@ -1,0 +1,24 @@
+# Mémoire du projet NEXUS (point de reprise)
+
+Dernière mise à jour : 1er décembre 2026.
+
+## État
+- Phases 0 à 9 livrées et fusionnées. Phase 10 (IA locale) différée. Phase 11 (validation sur 3 mois) attend un moteur qui tourne.
+- Ajout hors phases : refonte du panel « salle de contrôle » + **Laboratoire d'entraînement** (voir `docs/phases/phase-labo.md`). Migration `20261207090000_lab.sql`.
+- Panel en ligne sur Vercel, base Supabase `NEXUS-BOT` (RLS partout, 2FA imposée par la base). Aucun secret dans le dépôt.
+
+## À faire demain (2 décembre 2026)
+1. Louer le serveur cloud puis suivre `docs/serveur.md` : `infra/server/setup.sh`, 3 secrets GitHub (`NEXUS_DEPLOY_HOST`, `NEXUS_DEPLOY_HOST_KEY`, `NEXUS_DEPLOY_SSH_KEY`), workflow « Déploiement du moteur », puis variable de dépôt `NEXUS_SERVER_ACTIVE=true`.
+2. Générer une nouvelle paire VAPID sur le serveur (`nexus-engine vapid`), mettre la clé publique dans Vercel (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`), la clé privée dans l'environnement du moteur.
+3. Vérifier le premier cycle du laboratoire (une heure après le démarrage) et la page Laboratoire.
+4. Telegram : optionnel, non configuré.
+
+## À faire par Andreas
+- Test réel de la connexion avec 2FA sur les deux comptes admin.
+- Installer la PWA sur iPhone et Android.
+
+## Règles à garder en tête
+- Simulation uniquement. Aucun ordre hors chaîne Risque → Portefeuille.
+- Le laboratoire ne modifie jamais les décisions : promotion = décision humaine.
+- Migrations jamais modifiées une fois appliquées. Commits en français.
+- Ne pas fusionner sans accord d'Andreas ; Andreas économise les tokens.

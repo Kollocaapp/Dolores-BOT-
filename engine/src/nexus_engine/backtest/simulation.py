@@ -154,8 +154,13 @@ def _check_series(candles: Sequence[Candle]) -> None:
 
 
 def simulate(
-    candles: Sequence[Candle], strategy: Strategy, params: SimulationParams
+    candles: Sequence[Candle],
+    strategy: Strategy,
+    params: SimulationParams,
+    trade_from: int = 0,
 ) -> SimulationResult:
+    """Simule la stratégie. Avant l'index trade_from, aucun signal n'est pris en compte : les
+    premières bougies servent seulement de chauffe aux indicateurs."""
     _check_series(candles)
     with decimal.localcontext(DECIMAL_CONTEXT):
         book = _Book(params)
@@ -182,7 +187,9 @@ def simulate(
             curve.append(book.equity(candle.close))
 
             # 3. Signal à la clôture, pour la bougie suivante.
-            decision = strategy.signal(index, book.position is not None)
+            decision = (
+                strategy.signal(index, book.position is not None) if index >= trade_from else HOLD
+            )
             if decision == BUY and book.position is None:
                 pending = BUY
             elif decision == SELL and book.position is not None:
