@@ -16,7 +16,6 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from nexus_engine.db import CONNECT_TIMEOUT_SECONDS
 from nexus_engine.market.models import Candle
 from nexus_engine.portfolio.model import (
     PORTFOLIO_FIELDS,
@@ -52,9 +51,6 @@ def _require(cursor: psycopg.Cursor[Any]) -> None:
 
 class PostgresPortfolioStore(PostgresStore):
     """Stockage complet : bougies, anomalies (collecteur) et portefeuilles (trader)."""
-
-    def _connect(self) -> psycopg.Connection[Any]:
-        return psycopg.connect(self._database_url, connect_timeout=CONNECT_TIMEOUT_SECONDS)
 
     # --- lectures ---------------------------------------------------------------------------
 

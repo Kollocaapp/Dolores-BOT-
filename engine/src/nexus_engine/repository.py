@@ -6,7 +6,10 @@ l'appelant décide (PostgresStore valide, les tests annulent).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import threading
+import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from typing import Any
 
@@ -131,14 +134,69 @@ def insert_backtest_run(conn: psycopg.Connection, report: dict[str, Any]) -> int
         return int(row[0])
 
 
+IDLE_PING_AFTER_S = 5
+
+
+def _close_quietly(conn: psycopg.Connection) -> None:
+    with suppress(psycopg.Error):
+        conn.close()
+
+
 class PostgresStore:
     """Stockage utilisé par le collecteur : une transaction validée par appel."""
 
     def __init__(self, database_url: str) -> None:
         self._database_url = database_url
+        # Une connexion par thread, réutilisée : ouvrir une connexion coûte plusieurs allers-retours
+        # réseau (TLS, authentification), soit plus d'une seconde à travers l'Atlantique. Chaque
+        # thread a la sienne pour que leurs transactions ne se mêlent jamais.
+        self._local = threading.local()
 
-    def _connect(self) -> psycopg.Connection:
-        return psycopg.connect(self._database_url, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+    @contextmanager
+    def _connect(self) -> Iterator[psycopg.Connection]:
+        """Emprunte la connexion du thread. Valide à la sortie, annule en cas d'erreur."""
+        if getattr(self._local, "busy", False):
+            raise RuntimeError("accès base imbriqué : il mêlerait deux transactions")
+        conn = self._acquire()
+        self._local.busy = True
+        try:
+            yield conn
+            conn.commit()
+        except BaseException:
+            self._release_after_error(conn)
+            raise
+        finally:
+            self._local.busy = False
+            self._local.last_used = time.monotonic()
+
+    def _acquire(self) -> psycopg.Connection:
+        conn: psycopg.Connection | None = getattr(self._local, "conn", None)
+        if conn is not None and (conn.closed or conn.broken):
+            conn = None
+        if conn is not None and time.monotonic() - self._local.last_used > IDLE_PING_AFTER_S:
+            try:  # connexion restée inactive : le serveur a pu la couper
+                conn.execute("select 1")
+                conn.commit()
+            except psycopg.Error:
+                _close_quietly(conn)
+                conn = None
+        if conn is None:
+            conn = psycopg.connect(self._database_url, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+            self._local.conn = conn
+        return conn
+
+    def _release_after_error(self, conn: psycopg.Connection) -> None:
+        with suppress(psycopg.Error):
+            conn.rollback()
+        if conn.closed or conn.broken:
+            _close_quietly(conn)
+            self._local.conn = None
+
+    def close(self) -> None:
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            _close_quietly(conn)
+            self._local.conn = None
 
     def insert_candles(self, candles: Sequence[Candle]) -> int:
         with self._connect() as conn:
