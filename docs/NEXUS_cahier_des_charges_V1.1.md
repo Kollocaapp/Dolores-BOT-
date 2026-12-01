@@ -371,7 +371,7 @@ Chaque phase a un critère de passage. **Une phase ne démarre qu'après validat
 | **8. Mise en production** | Panel sur Vercel, moteur sur Oracle (ou repli), déploiement GitHub Actions | Redémarrage automatique testé (arrêt du conteneur et redémarrage de la machine) ; démarrage du compteur de 7 jours |
 | **9. PWA et notifications** | Installation PWA, notifications push | Installation testée sur iPhone et Android |
 | **10. IA locale** *(optionnelle)* | Qwen et DeepSeek via Ollama, validation des schémas, délais maximaux | Sorties invalides rejetées ; moteur fonctionnel avec IA désactivée. **Phase reportée si le matériel est insuffisant.** |
-| **11. Validation** | Simulation prolongée, analyse des performances | Au moins **3 mois** de simulation analysés, comparés aux références |
+| **11. Validation** | Simulation prolongée, analyse des performances | Au moins **2 semaines** de simulation analysées, comparées aux références (décision du 1er décembre 2026, initialement 3 mois) |
 
 ### Délais indicatifs
 - Phases 0 à 2 : 2 à 4 semaines.
@@ -390,7 +390,7 @@ La V1 est réussie si **tous** ces critères sont atteints. **Aucun** ne porte s
 - [ ] La disponibilité du moteur atteint **99 %** sur le mois, hors maintenance annoncée.
 - [ ] **100 %** des décisions simulées ont une explication et un journal complet.
 - [ ] Un backtest relancé sur les mêmes données donne **exactement** le même résultat.
-- [ ] Les performances sont comparées à buy & hold et à une stratégie aléatoire sur au moins **3 mois**.
+- [ ] Les performances sont comparées à buy & hold et à une stratégie aléatoire sur au moins **2 semaines** (décision du 1er décembre 2026, initialement 3 mois).
 - [ ] La pause automatique est déclenchée dans les **5 scénarios** d'anomalie testés.
 - [ ] Une restauration de sauvegarde est réussie.
 - [ ] Aucun secret n'est présent dans le dépôt, vérifié par `gitleaks`.

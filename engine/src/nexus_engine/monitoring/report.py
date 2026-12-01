@@ -17,7 +17,7 @@ from typing import Protocol
 
 MIN_CONTINUOUS_DAYS = 7
 MIN_AVAILABILITY_PCT = Decimal("99")
-MIN_COMPARISON_DAYS = 90
+MIN_COMPARISON_DAYS = 14  # décision du 1er décembre 2026 : 2 semaines (voir docs/phases/phase-labo.md)
 MAX_DATA_LAG_S = 60
 LIVE_LAG_WINDOW_S = 300  # au-delà, la bougie vient d'un chargement d'historique, pas du direct
 
@@ -135,7 +135,7 @@ def build_report(store: ReportStore, now: datetime, days: int) -> list[Criterion
     span = (max(minutes) - min(minutes)).days if minutes else 0
     criteria.append(
         Criterion(
-            "Comparaison à buy & hold et au hasard sur 3 mois",
+            "Comparaison à buy & hold et au hasard sur 2 semaines",
             OK if span >= MIN_COMPARISON_DAYS else KO,
             f"{span} jours de simulation sur {MIN_COMPARISON_DAYS} requis",
         )

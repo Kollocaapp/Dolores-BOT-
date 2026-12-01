@@ -70,7 +70,7 @@ def test_report_reaches_criteria_on_a_long_healthy_run():
     report = {c.name: c for c in build_report(Store(snaps, lags=[12.0] * 50, orders=4), NOW, 100)}
     assert report["7 jours consécutifs sans intervention"].status == OK
     assert report["Disponibilité de 99 % sur le mois"].status == KO  # 1/5 des minutes seulement
-    assert report["Comparaison à buy & hold et au hasard sur 3 mois"].status == OK
+    assert report["Comparaison à buy & hold et au hasard sur 2 semaines"].status == OK
     assert report["100 % des décisions expliquées et journalisées"].status == OK
     assert report["Données utilisées en moins de 60 s"].status == OK
 
