@@ -46,3 +46,6 @@ Réserve honnête : ces variantes ont été choisies après avoir vu les premier
 ## Décision : période de validation ramenée à 2 semaines (1er décembre 2026)
 Décision d'Andreas, consignée ici comme le veut la règle du projet. Le critère de comparaison de la phase 11 passe de 3 mois à **2 semaines** (`MIN_COMPARISON_DAYS = 14`, cahier sections 14 et tableau des phases mises à jour).
 Réserve : 2 semaines donnent peu de croisements de moyennes, donc peu d'ordres. Le résultat est un point d'étape, il ne prouve pas la rentabilité. Le rapport `nexus-engine report` indique d'ailleurs « indicatif » pour une fenêtre inférieure à 30 jours sur la disponibilité.
+
+## Méthodes plus réactives (1er décembre 2026, après demande d'accélérer)
+Trois variantes ajoutées : moyennes 3/12 heures, cassure 12/6 heures, et une cassure plus lente déjà présente. Elles sont figées ici, avant toute lecture de leurs résultats. Elles ne décident rien et le robot n'est pas modifié : la décision reste à l'heure, comme le prévoit le cahier. Le coût des frais (environ 1,4 % par aller-retour) s'applique à chacune.
