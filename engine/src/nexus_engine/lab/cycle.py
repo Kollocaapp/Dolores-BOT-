@@ -16,6 +16,7 @@ from nexus_engine.portfolio.model import AgentMessage, Publish
 log = logging.getLogger("nexus.lab")
 
 HISTORY_MARGIN_H = 6
+HISTORY_TOLERANCE_H = 24  # une journée de bougies manquantes est tolérée
 LAB_START_KEY = "lab.start"
 
 
@@ -60,14 +61,21 @@ class LabCycle:
         return {"pairs": done, "simulations": sims}
 
     def _refresh_history(self, pair: str, end: datetime) -> None:
-        """Complète l'historique horaire (180 jours) sans retélécharger ce qui existe."""
+        """Garantit 180 jours d'historique horaire.
+
+        Si la fenêtre complète n'est pas là (ce qui arrivait : seules les heures récentes étaient
+        ajoutées), on recharge toute la fenêtre. Sinon, on ne complète que les heures récentes.
+        """
         wanted = end - timedelta(days=WINDOW_DAYS + 1)
-        latest = self.store.lab_latest_hour(pair)
-        begin = (
-            wanted if latest is None else max(wanted, latest - timedelta(hours=HISTORY_MARGIN_H))
-        )
-        if (end - begin).total_seconds() < 3600:
-            return
+        needed = WINDOW_DAYS * HOURS_PER_DAY
+        present = len(self.store.lab_candles(pair, wanted, end))
+        if present >= needed - HISTORY_TOLERANCE_H:
+            latest = self.store.lab_latest_hour(pair)
+            begin = latest - timedelta(hours=HISTORY_MARGIN_H) if latest else wanted
+            if (end - begin).total_seconds() < 3600:
+                return
+        else:
+            begin = wanted
         backfill(self.source, self.store, pair, 3600, begin, end)
 
 
