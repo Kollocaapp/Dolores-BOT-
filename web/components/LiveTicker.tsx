@@ -59,7 +59,7 @@ export function LiveTicker() {
         const change = tick ? changePct(tick) : null;
         return (
           <div key={product} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="flex items-center justify-between text-xs text-neutral-400">
               <span>{product.replace("-", "/")}</span>
               <span className={`flex items-center gap-1 ${link === "direct" ? "text-emerald-400" : "text-amber-400"}`}>
                 <span className={`h-1.5 w-1.5 rounded-full bg-current ${link === "direct" ? "nx-blink" : ""}`} />
@@ -69,13 +69,13 @@ export function LiveTicker() {
             <p className="mt-1 text-xl font-semibold text-white">
               <AnimatedNumber value={tick?.price ?? null} format={(v) => (v == null ? "—" : `${formatPrice(v)} €`)} />
             </p>
-            <p className={`mono text-xs ${change == null ? "text-slate-500" : change >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+            <p className={`mono text-xs ${change == null ? "text-neutral-500" : change >= 0 ? "text-emerald-400" : "text-red-400"}`}>
               {signedPct(change)} · 24 h
             </p>
           </div>
         );
       })}
-      <p className="col-span-2 text-[11px] text-slate-500">
+      <p className="col-span-2 text-[11px] text-neutral-500">
         Cours réels de Coinbase reçus en direct par ton navigateur
         <Info term="live_price" />. Les ordres du robot restent fictifs.
       </p>

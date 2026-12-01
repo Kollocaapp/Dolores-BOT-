@@ -93,7 +93,7 @@ export default function LabPage() {
           <button
             key={p}
             onClick={() => setPair(p)}
-            className={`rounded-lg px-3 py-1.5 text-sm ${p === pair ? "bg-cyan-400/15 text-cyan-200 ring-1 ring-cyan-300/30" : "text-slate-400 hover:bg-white/5"}`}
+            className={`rounded-lg px-3 py-1.5 text-sm ${p === pair ? "bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-300/30" : "text-neutral-400 hover:bg-white/5"}`}
           >
             {p}
           </button>
@@ -113,16 +113,16 @@ export default function LabPage() {
             info={<Info term="promotion" />}
             aside={<Badge tone={verdict?.payload.promotion_candidate ? "warn" : "neutral"}>{verdict?.payload.promotion_candidate ? "Candidat" : "Aucune promotion"}</Badge>}
           >
-            <p className="text-sm leading-relaxed text-slate-200">
+            <p className="text-sm leading-relaxed text-neutral-200">
               {typeof verdict?.payload.verdict_fr === "string" ? verdict.payload.verdict_fr : "Verdict en attente du premier cycle."}
             </p>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-neutral-500">
               Un verdict n&apos;est qu&apos;un avis : seul un humain peut changer la méthode utilisée par les portefeuilles.
             </p>
           </Card>
 
           <div className="mt-4 space-y-3">
-            <h2 className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
+            <h2 className="text-xs font-semibold tracking-wider text-neutral-400 uppercase">
               Classement
               <Info term="score" />
             </h2>
@@ -135,21 +135,21 @@ export default function LabPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-medium text-white">
-                        <span className="mono mr-2 text-slate-500">#{i + 1}</span>
+                        <span className="mono mr-2 text-neutral-500">#{i + 1}</span>
                         {r.label}
                         {r.is_champion ? <span className="ml-2 align-middle"><Badge tone="ok">Champion actuel</Badge></span> : null}
                       </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-400">{r.explanation}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-neutral-400">{r.explanation}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-slate-500 uppercase">Score</p>
-                      <p className="mono text-lg font-semibold text-cyan-200">{r.score == null ? "—" : r.score.toFixed(2)}</p>
+                      <p className="text-[10px] text-neutral-500 uppercase">Score</p>
+                      <p className="mono text-lg font-semibold text-emerald-200">{r.score == null ? "—" : r.score.toFixed(2)}</p>
                     </div>
                   </div>
 
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <div>
-                      <div className="flex justify-between text-xs text-slate-400">
+                      <div className="flex justify-between text-xs text-neutral-400">
                         <span>
                           Apprentissage
                           <Info term="in_sample" />
@@ -159,7 +159,7 @@ export default function LabPage() {
                       <Bar value={r.in_sample_pct} max={maxAbs} positive={(r.in_sample_pct ?? 0) >= 0} />
                     </div>
                     <div>
-                      <div className="flex justify-between text-xs text-slate-400">
+                      <div className="flex justify-between text-xs text-neutral-400">
                         <span>
                           Jamais vu
                           <Info term="out_of_sample" />
@@ -170,7 +170,7 @@ export default function LabPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-400">
                     <span>
                       <Badge tone={tag.tone}>{tag.label}</Badge>
                       <Info term="overfit" />
@@ -189,7 +189,7 @@ export default function LabPage() {
                     <span>{bat == null ? "" : bat ? "Bat le hasard" : "Ne bat pas le hasard"}</span>
                   </div>
                   {r.fold_pcts.length > 0 ? (
-                    <p className="mono mt-2 text-[11px] text-slate-500">Tranches de 30 j : {r.fold_pcts.map((f) => signedPct(f, 1)).join(" · ")}</p>
+                    <p className="mono mt-2 text-[11px] text-neutral-500">Tranches de 30 j : {r.fold_pcts.map((f) => signedPct(f, 1)).join(" · ")}</p>
                   ) : null}
                 </Card>
               );
@@ -202,33 +202,33 @@ export default function LabPage() {
                 <Stat label="Acheter et garder" value={signedPct(hold?.out_of_sample_pct)} hint="par 30 j, jamais vu" />
                 <Stat label="Hasard (médiane)" value={signedPct(random?.out_of_sample_pct)} hint="par 30 j, jamais vu" />
               </div>
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-neutral-500">
                 {GLOSSARY.buy_and_hold} {GLOSSARY.random}
               </p>
             </Card>
             <Card title="Parcours sur 90 jours" info={<Info text="Évolution du capital de 1 000 € fictifs, en %, pour les deux meilleures méthodes et la référence." />}>
-              <AreaChart series={curves} label="Parcours des meilleures méthodes sur 90 jours" colors={["#22d3ee", "#a78bfa", "#64748b"]} />
+              <AreaChart series={curves} label="Parcours des meilleures méthodes sur 90 jours" colors={["#e5e5e5", "#c4b5fd", "#64748b"]} />
             </Card>
           </div>
         </>
       )}
 
       <Card title="Comment le robot s'entraîne">
-        <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-300">
+        <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-neutral-300">
           <li>
-            <b className="text-slate-100">Chaque heure</b>, 8 méthodes sont rejouées sur 180 jours de vrais prix, avec les frais et le glissement réels.
+            <b className="text-neutral-100">Chaque heure</b>, 8 méthodes sont rejouées sur 180 jours de vrais prix, avec les frais et le glissement réels.
           </li>
           <li>
-            <b className="text-slate-100">Apprentissage contre jamais vu</b> : les 90 jours les plus anciens servent à « apprendre », les 90 plus récents à vérifier. Une méthode qui brille sur l&apos;ancien et s&apos;effondre sur le récent a seulement mémorisé le passé.
+            <b className="text-neutral-100">Apprentissage contre jamais vu</b> : les 90 jours les plus anciens servent à « apprendre », les 90 plus récents à vérifier. Une méthode qui brille sur l&apos;ancien et s&apos;effondre sur le récent a seulement mémorisé le passé.
           </li>
           <li>
-            <b className="text-slate-100">Essai en avant</b> : depuis le démarrage du labo, chaque méthode est aussi jugée sur des heures qui n&apos;existaient pas encore. C&apos;est le seul test impossible à tricher.
+            <b className="text-neutral-100">Essai en avant</b> : depuis le démarrage du labo, chaque méthode est aussi jugée sur des heures qui n&apos;existaient pas encore. C&apos;est le seul test impossible à tricher.
           </li>
           <li>
-            <b className="text-slate-100">Promotion</b> : une méthode ne devient candidate que si elle bat le champion sur chaque tranche, bat le hasard et tient 14 jours. La décision finale reste humaine.
+            <b className="text-neutral-100">Promotion</b> : une méthode ne devient candidate que si elle bat le champion sur chaque tranche, bat le hasard et tient 14 jours. La décision finale reste humaine.
           </li>
         </ol>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-neutral-500">
           Il est normal, et même sain, que la plupart des méthodes perdent : un laboratoire honnête ne fabrique pas de gagnants.
         </p>
       </Card>

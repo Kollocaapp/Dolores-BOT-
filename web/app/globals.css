@@ -5,20 +5,17 @@
 
 :root {
   color-scheme: dark;
-  --nx-bg: #070b14;
+  --nx-bg: #0a0a0a;
   --nx-line: rgba(148, 163, 184, 0.16);
-  --nx-cyan: #22d3ee;
+  --nx-cyan: #e5e5e5;
   --nx-green: #34d399;
-  --nx-violet: #a78bfa;
+  --nx-violet: #c4b5fd;
   --nx-amber: #fbbf24;
 }
 
 body {
   color: #e5e9f2;
-  background:
-    radial-gradient(900px 500px at 15% -10%, rgba(34, 211, 238, 0.09), transparent 60%),
-    radial-gradient(800px 500px at 100% 0%, rgba(167, 139, 250, 0.1), transparent 60%),
-    var(--nx-bg);
+  background: var(--nx-bg);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

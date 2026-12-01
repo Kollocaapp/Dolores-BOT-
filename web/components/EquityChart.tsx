@@ -3,7 +3,7 @@ export function AreaChart({
   series,
   label,
   height = 140,
-  colors = ["#22d3ee", "#a78bfa"],
+  colors = ["#e5e5e5", "#c4b5fd"],
 }: {
   series: { name: string; values: number[] }[];
   label: string;
@@ -12,7 +12,7 @@ export function AreaChart({
 }) {
   const width = 600;
   const all = series.flatMap((s) => s.values);
-  if (all.length < 2) return <p className="text-sm text-slate-500">Pas encore assez de points pour tracer la courbe.</p>;
+  if (all.length < 2) return <p className="text-sm text-neutral-500">Pas encore assez de points pour tracer la courbe.</p>;
   const min = Math.min(...all);
   const max = Math.max(...all);
   const span = max - min || 1;
@@ -28,7 +28,7 @@ export function AreaChart({
           ))}
         </defs>
         {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1="0" x2={width} y1={height * f} y2={height * f} stroke="rgba(148,163,184,0.1)" />
+          <line key={f} x1="0" x2={width} y1={height * f} y2={height * f} stroke="rgba(163,163,163,0.1)" />
         ))}
         {series.map((s, i) => {
           // même échelle pour toutes les séries : bornes communes
@@ -48,7 +48,7 @@ export function AreaChart({
         })}
       </svg>
       {series.length > 1 ? (
-        <figcaption className="mt-1 flex flex-wrap gap-3 text-xs text-slate-400">
+        <figcaption className="mt-1 flex flex-wrap gap-3 text-xs text-neutral-400">
           {series.map((s, i) => (
             <span key={s.name} className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-full" style={{ background: colors[i % colors.length] }} />
