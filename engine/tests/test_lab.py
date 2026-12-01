@@ -118,3 +118,36 @@ def test_cycle_publie_resultats_verdict_et_compteurs():
     LabCycle(store, NoSource(), ["BTC/EUR"], PARAMS).run(now + timedelta(hours=1))
     assert store.info["lab.cycles"] == "2"
     assert datetime.fromisoformat(store.info["lab.start"]) <= now.astimezone(UTC)
+
+
+class RecordingSource:
+    name = "coinbase"
+
+    def __init__(self):
+        self.calls = []
+
+    def fetch_candles(self, pair, interval_s, start, end):
+        self.calls.append((start, end))
+        return []
+
+
+def test_historique_incomplet_est_recharge_sur_toute_la_fenetre():
+    """Régression : seules les heures récentes étaient ajoutées, la fenêtre restait incomplète."""
+    candles = wave(200)  # bien moins que 180 jours
+    store = FakeLabStore(candles)
+    source = RecordingSource()
+    end = candles[-1].open_time + timedelta(hours=1)
+    LabCycle(store, source, ["BTC/EUR"], PARAMS).run(end)
+    assert source.calls, "le rechargement de l'historique aurait dû être déclenché"
+    start, _ = source.calls[0]
+    assert start <= end - timedelta(days=180)
+
+
+def test_historique_complet_ne_retelecharge_que_les_heures_recentes():
+    candles = wave(HOURS)
+    store = FakeLabStore(candles)
+    source = RecordingSource()
+    end = candles[-1].open_time + timedelta(hours=1)
+    LabCycle(store, source, ["BTC/EUR"], PARAMS).run(end)
+    for start, _ in source.calls:
+        assert start >= candles[-1].open_time - timedelta(hours=10)
