@@ -15,6 +15,7 @@ from typing import Any, Protocol
 
 from nexus_engine.monitoring.control import EngineControl
 from nexus_engine.monitoring.system_agent import SystemAgent
+from nexus_engine.monitoring.trace import scan_message
 
 log = logging.getLogger("nexus_engine.supervisor")
 SLOW_ITERATION_S = 45  # au-delà, la cadence de 60 s n'est plus tenue de façon sûre
@@ -77,6 +78,7 @@ class Supervisor:
         self.security = security
         self.lab = lab
         self._lab_hour: datetime | None = None
+        self._prune_hour: datetime | None = None
         self.clock = clock
         self.iterations = 0
         self.consecutive_errors = 0
@@ -86,6 +88,7 @@ class Supervisor:
         try:
             report = self.collector.collect_once()
             now = self.clock()
+            self._trace_scan(report, now)
             latest = self.store.latest_minute_times(self.system.sources, self.system.pairs)
             findings = self.system.evaluate(report.issues, latest, now)
             if findings:
@@ -121,6 +124,20 @@ class Supervisor:
         if duration > SLOW_ITERATION_S:
             # Une itération trop longue retarde les données : visible dans les journaux.
             log.warning("itération lente", extra={"fields": {"duration_s": duration}})
+
+    def _trace_scan(self, report: Any, now: datetime) -> None:
+        """Trace en direct pour le panel. Une panne ici ne doit jamais gêner le moteur."""
+        commit = getattr(self.store, "commit", None)
+        if commit is None:
+            return
+        try:
+            commit([scan_message(report, now)])
+            hour = now.replace(minute=0, second=0, microsecond=0)
+            if self._prune_hour != hour:
+                self._prune_hour = hour
+                self.store.prune_traces()
+        except Exception as exc:
+            log.warning("trace impossible", extra={"fields": {"error": type(exc).__name__}})
 
     def _run_lab(self) -> None:
         """Laboratoire : un cycle par heure. Une panne ici ne doit jamais gêner le moteur."""

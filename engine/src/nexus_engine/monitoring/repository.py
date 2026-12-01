@@ -10,6 +10,7 @@ from typing import Any
 from nexus_engine.lab.repository import LabStoreMixin
 from nexus_engine.monitoring.control import Command
 from nexus_engine.monitoring.push import PushSubscription
+from nexus_engine.monitoring.trace import TRACE_KINDS, TRACE_RETENTION_DAYS
 from nexus_engine.portfolio.repository import PostgresPortfolioStore
 
 STATE_KEY = "engine.state"
@@ -37,6 +38,16 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
                     "on conflict (key) do update set value = excluded.value, updated_at = now()",
                     (key, value),
                 )
+
+    def prune_traces(self) -> int:
+        """Supprime les traces d'animation anciennes (jamais les vrais événements)."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "delete from public.agent_messages where kind = any(%s) "
+                "and occurred_at < now() - make_interval(days => %s)",
+                (list(TRACE_KINDS), TRACE_RETENTION_DAYS),
+            )
+            return cur.rowcount
 
     # --- commandes ----------------------------------------------------------------------------
 

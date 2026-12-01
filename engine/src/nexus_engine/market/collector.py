@@ -60,6 +60,9 @@ class Store(Protocol):
 class CollectReport:
     inserted: dict[str, int] = field(default_factory=dict)
     latest_close: dict[str, str] = field(default_factory=dict)
+    latest_at: dict[str, str] = field(default_factory=dict)  # fin de la dernière bougie
+    reference_prices: dict[str, str] = field(default_factory=dict)  # pair -> cours de référence
+    reference_name: str | None = None
     issues: list[QualityIssue] = field(default_factory=list)
 
     def summary(self) -> dict[str, object]:
@@ -125,6 +128,7 @@ class Collector:
                 last = valid[-1]
                 latest[(source.name, pair)] = last
                 report.latest_close[key] = str(last.close)
+                report.latest_at[key] = last.close_time.isoformat()
                 age = data_age_s(last, now)
                 if age > self.interval_s * STALE_AFTER_INTERVALS:
                     report.issues.append(
@@ -176,7 +180,9 @@ class Collector:
                 QualityIssue("source_error", self.reference.name, None, {"error": str(exc)})
             )
             return
+        report.reference_name = self.reference.name
         for pair, (ref_price, _updated) in prices.items():
+            report.reference_prices[pair] = str(ref_price)
             for source in self.sources:
                 candle = latest.get((source.name, pair))
                 if candle is None:

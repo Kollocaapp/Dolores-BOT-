@@ -191,7 +191,9 @@ def test_every_order_goes_through_risk_then_portfolio():
             assert order.risk_approved_at is not None
 
     # Messages structurés, dans l'ordre de la chaîne (hors comparaison horaire).
-    chain = [(m.agent, m.kind) for m in store.messages if m.agent != "strategy"]
+    chain = [
+        (m.agent, m.kind) for m in store.messages if m.agent != "strategy" and m.kind != "cycle"
+    ]
     assert chain == [
         ("market", "signal"),
         ("buy", "proposal"),

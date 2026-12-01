@@ -15,6 +15,7 @@ import {
   fetchHeartbeat,
   fetchJournal,
   fetchLabResults,
+  fetchLiveTrace,
   fetchLatestBacktest,
   fetchPortfolios,
   fetchSystemInfo,
@@ -22,6 +23,7 @@ import {
 import { liveMode } from "@/lib/cycle";
 import { AGENTS, MESSAGE_LABELS } from "@/lib/explain";
 import { describeMessage, signedPct, strategyRows } from "@/lib/lab";
+import { latestTrace } from "@/lib/trace";
 import { useData } from "@/lib/useData";
 import {
   JOURNAL_LABELS,
@@ -41,7 +43,7 @@ import {
 const PAIRS = ["BTC/EUR", "ETH/EUR"];
 
 async function load() {
-  const [portfolios, history, heartbeat, journal, backtest, messages, info, lab, ...prices] = await Promise.all([
+  const [portfolios, history, heartbeat, journal, backtest, messages, info, lab, traceRows, ...prices] = await Promise.all([
     fetchPortfolios(),
     fetchEquityHistory(),
     fetchHeartbeat(),
@@ -50,15 +52,16 @@ async function load() {
     fetchAgentMessages(),
     fetchSystemInfo(),
     fetchLabResults(),
+    fetchLiveTrace(),
     ...PAIRS.map((pair) => fetchCandles(pair, 60, 1)),
   ]);
-  return { portfolios, history, heartbeat, journal, backtest, messages, info, lab, prices };
+  return { portfolios, history, heartbeat, journal, backtest, messages, info, lab, trace: latestTrace(traceRows), prices };
 }
 
 type FeedItem = { key: string; at: string; tag: string; tone: "ok" | "warn" | "alert" | "neutral"; text: string };
 
 export default function DashboardPage() {
-  const { data, error, loading } = useData(load, 10_000);
+  const { data, error, loading } = useData(load, 5_000);
   const now = new Date();
 
   if (loading && !data) return <Loading />;
@@ -114,6 +117,8 @@ export default function DashboardPage() {
             heartbeatAt={data.heartbeat?.last_seen ?? null}
             mode={liveMode(data.heartbeat?.last_seen ?? null, control.state, now)}
             iterations={data.heartbeat?.iterations ?? null}
+            trace={data.trace}
+            pairs={PAIRS}
           />
         </Card>
 

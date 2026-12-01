@@ -121,9 +121,27 @@ export function fetchAudit(limit = 50): Promise<AuditEntry[]> {
   return rows<AuditEntry>(supabase().from("audit_log").select("*").order("occurred_at", { ascending: false }).limit(limit));
 }
 
+/** Messages d'événements des agents (la trace d'animation « scan » et « cycle » est lue à part). */
 export function fetchAgentMessages(limit = 150): Promise<AgentMessageRow[]> {
   return rows<AgentMessageRow>(
-    supabase().from("agent_messages").select("id, occurred_at, agent, kind, portfolio_id, pair, payload").order("id", { ascending: false }).limit(limit),
+    supabase()
+      .from("agent_messages")
+      .select("id, occurred_at, agent, kind, portfolio_id, pair, payload")
+      .not("kind", "in", "(scan,cycle)")
+      .order("id", { ascending: false })
+      .limit(limit),
+  );
+}
+
+/** Dernière trace en direct du moteur : le dernier « scan » et le dernier « cycle ». */
+export function fetchLiveTrace(): Promise<AgentMessageRow[]> {
+  return rows<AgentMessageRow>(
+    supabase()
+      .from("agent_messages")
+      .select("id, occurred_at, agent, kind, portfolio_id, pair, payload")
+      .in("kind", ["scan", "cycle"])
+      .order("id", { ascending: false })
+      .limit(6),
   );
 }
 
