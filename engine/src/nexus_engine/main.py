@@ -142,6 +142,7 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
         make_http_client,
     )
     from nexus_engine.monitoring.control import EngineControl
+    from nexus_engine.monitoring.daily import DailyReporter
     from nexus_engine.monitoring.notifier import make_notifier
     from nexus_engine.monitoring.push import CompositeNotifier
     from nexus_engine.monitoring.repository import PostgresEngineStore
@@ -214,6 +215,7 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
         system=SystemAgent(settings.pairs, [s.name for s in sources]),
         security=SecurityAgent(store),
         lab=LabCycle(store, CoinbaseClient(http), settings.pairs, settings.simulation_params()),
+        daily=DailyReporter(store, control, settings.pairs),
     )
 
 

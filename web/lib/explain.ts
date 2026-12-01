@@ -85,4 +85,5 @@ export const MESSAGE_LABELS: Record<string, string> = {
   pause: "Pause décidée",
   comparison: "Comparaison horaire",
   lab_verdict: "Verdict du laboratoire",
+  daily_report: "Bilan quotidien",
 };

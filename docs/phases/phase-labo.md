@@ -49,3 +49,17 @@ Réserve : 2 semaines donnent peu de croisements de moyennes, donc peu d'ordres.
 
 ## Méthodes plus réactives (1er décembre 2026, après demande d'accélérer)
 Deux variantes ajoutées : moyennes 3/12 heures et cassure 12/6 heures (le laboratoire compte 16 méthodes, références comprises). Elles sont figées ici, avant toute lecture de leurs résultats. Elles ne décident rien et le robot n'est pas modifié : la décision reste à l'heure, comme le prévoit le cahier. Le coût des frais (environ 1,4 % par aller-retour) s'applique à chacune.
+
+## Améliorations 1 et 2 (1er décembre 2026)
+**Lisibilité et fiabilité**
+- Le verdict du laboratoire n'est publié que lorsqu'il change (plus de répétition à chaque heure).
+- Bilan quotidien publié chaque matin après 7 h UTC pour la veille (ordres, gagnants et perdants, résultat, valeur du portefeuille, marché, pauses, refus, erreurs), avec une notification. Le lundi, comparaison de la semaine avec « acheter et garder ». Chiffres lus en base, rien d'estimé.
+- Alerte quand une source de prix ne répond plus pendant 5 cycles (une alerte, puis une au retour). Une source seule en panne ne met pas le moteur en pause.
+- Une panne du bilan ou du laboratoire ne gêne jamais le moteur.
+
+**Évaluation**
+- Quatre méthodes publiées ajoutées au laboratoire, figées avant toute lecture de leurs résultats : Turtle 20 jours (480/240 h), Turtle 55 jours (1320/480 h), MACD 12/26/9, Bollinger 20 (2 écarts-types). Le laboratoire compte 20 méthodes plus les deux références.
+- Le coût moyen des frais par trade est affiché dans le laboratoire.
+- Migration `20261208090000_lab_familles.sql` (familles macd et bollinger). À appliquer avant le déploiement du moteur.
+
+Le robot et ses décisions ne changent pas.

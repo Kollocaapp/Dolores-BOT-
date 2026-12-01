@@ -94,6 +94,69 @@ class RsiReversion:
         return HOLD
 
 
+class MacdCrossover:
+    """MACD (Appel, années 1970) : écart entre deux moyennes exponentielles, comparé à sa propre
+    moyenne (ligne de signal). Achat quand le MACD passe au-dessus de sa ligne de signal, vente
+    quand il repasse en dessous. Les périodes classiques sont 12, 26 et 9."""
+
+    name = "macd_crossover"
+
+    def __init__(
+        self, closes: Sequence[Decimal], fast: int = 12, slow: int = 26, signal: int = 9
+    ) -> None:
+        if not 1 <= fast < slow or signal < 1:
+            raise ValueError("il faut 1 <= fast < slow et signal >= 1")
+        self.warmup = slow + signal
+        fast_ema, slow_ema = _ema(closes, fast), _ema(closes, slow)
+        with decimal.localcontext(DECIMAL_CONTEXT):
+            self.macd = [f - s for f, s in zip(fast_ema, slow_ema, strict=True)]
+        self.signal_line = _ema(self.macd, signal)
+
+    def signal(self, index: int, in_position: bool) -> str:
+        if index < self.warmup:
+            return HOLD
+        now, before = self.macd[index] - self.signal_line[index], None
+        before = self.macd[index - 1] - self.signal_line[index - 1]
+        if before <= 0 < now:
+            return BUY
+        if before >= 0 > now:
+            return SELL
+        return HOLD
+
+
+class BollingerReversion:
+    """Bandes de Bollinger (années 1980) : retour à la moyenne. Achat quand la clôture passe sous
+    la bande basse (moyenne moins `width` écarts-types), vente quand elle revient à la moyenne."""
+
+    name = "bollinger_reversion"
+
+    def __init__(self, closes: Sequence[Decimal], period: int = 20, width: int = 2) -> None:
+        if period < 2 or width < 1:
+            raise ValueError("période >= 2 et largeur >= 1")
+        self.period = period
+        self.closes = list(closes)
+        self.mean: list[Decimal | None] = _sma(closes, period)
+        self.lower: list[Decimal | None] = [None] * len(closes)
+        with decimal.localcontext(DECIMAL_CONTEXT):
+            for i, mean in enumerate(self.mean):
+                if mean is None:
+                    continue
+                window = self.closes[i - period + 1 : i + 1]
+                variance = sum(((c - mean) ** 2 for c in window), Decimal("0")) / period
+                self.lower[i] = mean - width * variance.sqrt()
+
+    def signal(self, index: int, in_position: bool) -> str:
+        mean, lower = self.mean[index], self.lower[index]
+        if mean is None or lower is None:
+            return HOLD
+        close = self.closes[index]
+        if not in_position and close < lower:
+            return BUY
+        if in_position and close >= mean:
+            return SELL
+        return HOLD
+
+
 class RandomStrategy:
     """Référence aléatoire, reproductible grâce à une graine fixe."""
 
@@ -149,3 +212,14 @@ def _rsi_value(avg_gain: Decimal, avg_loss: Decimal) -> Decimal:
     if avg_loss == 0:
         return Decimal("100")
     return 100 - 100 / (1 + avg_gain / avg_loss)
+
+
+def _ema(values: Sequence[Decimal], period: int) -> list[Decimal]:
+    """Moyenne exponentielle (amorcée par la première valeur : les premières valeurs sont peu
+    fiables, d'où la période de chauffe imposée aux stratégies qui l'utilisent)."""
+    out: list[Decimal] = []
+    with decimal.localcontext(DECIMAL_CONTEXT):
+        alpha = Decimal(2) / (period + 1)
+        for value in values:
+            out.append(value if not out else out[-1] + alpha * (value - out[-1]))
+    return out

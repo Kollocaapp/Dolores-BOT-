@@ -17,6 +17,7 @@ from nexus_engine.monitoring.control import EngineControl
 from nexus_engine.monitoring.system_agent import SystemAgent
 from nexus_engine.monitoring.trace import scan_message
 
+SOURCE_ALERT_AFTER = 5  # cycles d'échec avant l'alerte
 log = logging.getLogger("nexus_engine.supervisor")
 SLOW_ITERATION_S = 45  # au-delà, la cadence de 60 s n'est plus tenue de façon sûre
 
@@ -68,6 +69,7 @@ class Supervisor:
         system: SystemAgent,
         security: SecurityAgent | None = None,
         lab: Any = None,
+        daily: Any = None,
         clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         self.store = store
@@ -77,6 +79,9 @@ class Supervisor:
         self.system = system
         self.security = security
         self.lab = lab
+        self.daily = daily
+        self._daily_hour: datetime | None = None
+        self._source_failures: dict[str, int] = {}
         self._lab_hour: datetime | None = None
         self._prune_hour: datetime | None = None
         self.clock = clock
@@ -89,6 +94,7 @@ class Supervisor:
             report = self.collector.collect_once()
             now = self.clock()
             self._trace_scan(report, now)
+            self._watch_sources(report)
             latest = self.store.latest_minute_times(self.system.sources, self.system.pairs)
             findings = self.system.evaluate(report.issues, latest, now)
             if findings:
@@ -112,6 +118,7 @@ class Supervisor:
             raise
         self.consecutive_errors = 0
         self._run_lab()
+        self._run_daily()
         self.iterations += 1
         self.store.heartbeat(self.iterations, "ok")
         duration = round(time.monotonic() - started, 2)
@@ -138,6 +145,38 @@ class Supervisor:
                 self.store.prune_traces()
         except Exception as exc:
             log.warning("trace impossible", extra={"fields": {"error": type(exc).__name__}})
+
+    def _watch_sources(self, report: Any) -> None:
+        """Une source muette pendant plusieurs cycles déclenche une alerte (une fois), puis une
+        autre à son retour. Une seule source en panne ne met pas le moteur en pause."""
+        failed = {i.source for i in report.issues if i.kind == "source_error" and i.source}
+        for name in self.system.sources:
+            if name in failed:
+                count = self._source_failures.get(name, 0) + 1
+                self._source_failures[name] = count
+                if count == SOURCE_ALERT_AFTER:
+                    self.control.alert(
+                        "warning",
+                        "system",
+                        f"La source de prix {name} ne répond plus depuis {count} cycles. "
+                        "Les autres sources continuent ; le robot se met en pause si les prix "
+                        "deviennent incohérents.",
+                    )
+            elif self._source_failures.pop(name, 0) >= SOURCE_ALERT_AFTER:
+                self.control.alert("info", "system", f"La source de prix {name} répond de nouveau.")
+
+    def _run_daily(self) -> None:
+        """Bilan de la veille. Une panne ici ne doit jamais gêner le moteur."""
+        if self.daily is None:
+            return
+        hour = self.clock().replace(minute=0, second=0, microsecond=0)
+        if self._daily_hour == hour:
+            return
+        self._daily_hour = hour
+        try:
+            self.daily.maybe_report(self.clock())
+        except Exception as exc:
+            log.warning("bilan quotidien en échec", extra={"fields": {"error": type(exc).__name__}})
 
     def _run_lab(self) -> None:
         """Laboratoire : un cycle par heure. Une panne ici ne doit jamais gêner le moteur."""
