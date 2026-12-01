@@ -2,7 +2,9 @@
 
 import { supabase } from "./supabase";
 import type {
+  AgentMessageRow,
   Alert,
+  LabResult,
   AuditEntry,
   Command,
   CommandName,
@@ -117,4 +119,20 @@ export async function sendCommand(command: CommandName, portfolioId: string | nu
 
 export function fetchAudit(limit = 50): Promise<AuditEntry[]> {
   return rows<AuditEntry>(supabase().from("audit_log").select("*").order("occurred_at", { ascending: false }).limit(limit));
+}
+
+export function fetchAgentMessages(limit = 150): Promise<AgentMessageRow[]> {
+  return rows<AgentMessageRow>(
+    supabase().from("agent_messages").select("id, occurred_at, agent, kind, portfolio_id, pair, payload").order("id", { ascending: false }).limit(limit),
+  );
+}
+
+export function fetchLabResults(): Promise<LabResult[]> {
+  return rows<LabResult>(supabase().from("lab_results").select("*").order("pair").order("score", { ascending: false }));
+}
+
+/** Équité de tous les portefeuilles sur une période, du plus ancien au plus récent. */
+export async function fetchEquityHistory(limit = 600): Promise<Snapshot[]> {
+  const list = await fetchRecentSnapshots(limit);
+  return list.reverse();
 }

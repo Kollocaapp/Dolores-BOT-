@@ -24,7 +24,7 @@ Une phase ne démarre qu'après validation du critère de passage de la précéd
 ## Structure
 
 ```
-/engine     Moteur Python (package nexus_engine : market/, backtest/, portfolio/, agents/, repository.py)
+/engine     Moteur Python (package nexus_engine : market/, backtest/, lab/, portfolio/, agents/, repository.py)
 /supabase   Migrations SQL, scripts d'application et de contrôle RLS
 /infra      Dockerfile, docker-compose local
 /web        Panel Next.js, PWA (lecture seule, 2FA obligatoire, clé publique uniquement)
@@ -44,6 +44,7 @@ nexus-engine backfill --pair BTC/EUR --interval 3600 --days 90
 nexus-engine backtest --pair BTC/EUR --interval 3600 --days 90
 nexus-engine check                                    # configuration et base, rien d'autre
 nexus-engine stop | resume                            # arrêt d'urgence / relance (file commands)
+nexus-engine lab                                      # un cycle du laboratoire (simulation, ne change aucune décision)
 nexus-engine watchdog                                 # alerte si silence > 10 min
 nexus-engine vapid                                    # paire de clés des notifications push
 nexus-engine report --days 30                         # rapport de validation de la V1
