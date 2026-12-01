@@ -45,6 +45,10 @@ VARIANTS: tuple[Variant, ...] = (
     _sma(20, 50),
     _sma(24, 72),
     _sma(50, 150),
+    # Ajoutées le 1er décembre 2026, figées avant toute lecture de leurs résultats.
+    _sma(10, 50),
+    _sma(12, 26),
+    _sma(30, 90),
     Variant(
         id="breakout_24_12",
         label="Cassure 24/12 h",
@@ -69,6 +73,26 @@ VARIANTS: tuple[Variant, ...] = (
         warmup=74,
     ),
     Variant(
+        id="breakout_48_24",
+        label="Cassure 48/24 h",
+        family="breakout",
+        params={"entry": 48, "exit": 24},
+        explanation=(
+            "Plage de deux jours : achat au plus haut sur 48 h, vente sous le plus bas sur 24 h."
+        ),
+        build=lambda closes: DonchianBreakout(closes, entry=48, exit_=24),
+        warmup=50,
+    ),
+    Variant(
+        id="breakout_120_48",
+        label="Cassure 120/48 h",
+        family="breakout",
+        params={"entry": 120, "exit": 48},
+        explanation="Plage de cinq jours : moins de signaux, mais des mouvements plus nets.",
+        build=lambda closes: DonchianBreakout(closes, entry=120, exit_=48),
+        warmup=122,
+    ),
+    Variant(
         id="rsi_14_30_70",
         label="RSI 14 (30/70)",
         family="rsi",
@@ -79,6 +103,15 @@ VARIANTS: tuple[Variant, ...] = (
         ),
         build=lambda closes: RsiReversion(closes, period=14, low=30, high=70),
         warmup=16,
+    ),
+    Variant(
+        id="rsi_7_25_75",
+        label="RSI 7 (25/75)",
+        family="rsi",
+        params={"period": 7, "low": 25, "high": 75},
+        explanation="RSI plus rapide : réagit plus vite, avec davantage de faux signaux.",
+        build=lambda closes: RsiReversion(closes, period=7, low=25, high=75),
+        warmup=9,
     ),
 )
 
