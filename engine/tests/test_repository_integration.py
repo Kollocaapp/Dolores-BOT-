@@ -116,3 +116,18 @@ def test_backtest_from_database_is_reproducible_and_stored(conn):
     assert stored[0] == report_a["data_hash"]
     assert stored[1] == report_a["result_hash"]
     assert stored[2] == report_a["result"]
+
+
+def test_candle_bound_anomalies_are_recorded_once_but_repeating_ones_every_time(conn):
+    gap = QualityIssue("gap", "coinbase", P, {"after": "2026-11-01T10:00:00+00:00", "missing": 2})
+    other_gap = QualityIssue(
+        "gap", "coinbase", P, {"after": "2026-11-01T11:00:00+00:00", "missing": 1}
+    )
+    assert insert_quality_events(conn, [gap, gap, other_gap]) == 2  # doublon dans le lot ignoré
+    assert insert_quality_events(conn, [gap]) == 0  # relue à l'itération suivante : ignorée
+    down = QualityIssue("source_error", "kraken", P, {"error": "HTTP 503"})
+    assert insert_quality_events(conn, [down]) == 1
+    assert insert_quality_events(conn, [down]) == 1  # une panne qui dure reste tracée
+    with conn.cursor() as cur:
+        cur.execute("select count(*) from public.data_quality_events where pair = %s", (P,))
+        assert cur.fetchone()[0] == 4
