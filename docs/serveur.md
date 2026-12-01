@@ -2,6 +2,10 @@
 
 Guide pour le jour J. Le déploiement est prêt et testé : image Docker durcie, pare-feu, déploiement depuis GitHub. Il manque seulement le serveur.
 
+## 0. Test à blanc, avant le serveur (déjà possible)
+
+Le workflow **Test à blanc du moteur (Supabase)** fait tourner le vrai moteur 75 secondes contre ta vraie base depuis GitHub, et mesure la durée des itérations et la latence de la base : https://github.com/Kollocaapp/Dolores-BOT-/actions/workflows/preflight.yml (*Run workflow*). Une itération doit rester bien sous 60 s ; le moteur journalise un avertissement « itération lente » au-delà de 45 s.
+
 ## 1. Choisir le serveur
 
 | Critère | Valeur |

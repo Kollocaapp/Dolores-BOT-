@@ -8,6 +8,7 @@ Commandes (toutes les 5 s) : lues et appliquées par EngineControl.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -16,6 +17,7 @@ from nexus_engine.monitoring.control import EngineControl
 from nexus_engine.monitoring.system_agent import SystemAgent
 
 log = logging.getLogger("nexus_engine.supervisor")
+SLOW_ITERATION_S = 45  # au-delà, la cadence de 60 s n'est plus tenue de façon sûre
 
 
 class SupervisorStore(Protocol):
@@ -77,6 +79,7 @@ class Supervisor:
         self.consecutive_errors = 0
 
     def iterate(self) -> None:
+        started = time.monotonic()
         try:
             report = self.collector.collect_once()
             now = self.clock()
@@ -104,10 +107,16 @@ class Supervisor:
         self.consecutive_errors = 0
         self.iterations += 1
         self.store.heartbeat(self.iterations, "ok")
+        duration = round(time.monotonic() - started, 2)
         log.info(
             "itération du superviseur",
-            extra={"fields": {"state": self.control.state(), **step.as_dict()}},
+            extra={
+                "fields": {"state": self.control.state(), "duration_s": duration, **step.as_dict()}
+            },
         )
+        if duration > SLOW_ITERATION_S:
+            # Une itération trop longue retarde les données : visible dans les journaux.
+            log.warning("itération lente", extra={"fields": {"duration_s": duration}})
 
     def poll(self) -> int:
         return self.control.process_commands()
