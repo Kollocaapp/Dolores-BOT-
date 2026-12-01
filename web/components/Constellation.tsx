@@ -17,16 +17,16 @@ const SOURCE_TURN_MS = 240_000;
 const DEMO_PERIOD_MS = CYCLE_MS + 3800;
 
 const COLORS: Record<string, string> = {
-  core: "#22d3ee",
-  market: "#22d3ee",
-  strategy: "#a78bfa",
+  core: "#e5e5e5",
+  market: "#e5e5e5",
+  strategy: "#c4b5fd",
   buy: "#34d399",
   risk: "#fbbf24",
   sell: "#f87171",
-  portfolio: "#60a5fa",
+  portfolio: "#d4d4d8",
   learning: "#f472b6",
-  coinbase: "#93c5fd",
-  kraken: "#c4b5fd",
+  coinbase: "#d4d4d8",
+  kraken: "#a1a1aa",
   coingecko: "#86efac",
 };
 
@@ -165,19 +165,19 @@ export function Constellation({
           <span className={`h-2 w-2 rounded-full bg-current ${live ? "nx-blink" : ""}`} />
           {live ? "En direct" : "Aperçu"}
         </span>
-        <span className="mono text-slate-500">{iterations == null ? "" : `cycle n° ${iterations.toLocaleString("fr-FR")}`}</span>
+        <span className="mono text-neutral-500">{iterations == null ? "" : `cycle n° ${iterations.toLocaleString("fr-FR")}`}</span>
       </div>
 
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto w-full max-w-md touch-manipulation select-none" role="img" aria-label="Le cœur NEXUS, ses agents et les sources de prix, en mouvement">
         <defs>
           <radialGradient id="nx-core" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.6" />
-            <stop offset="60%" stopColor="#22d3ee" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+            <stop offset="0%" stopColor="#e5e5e5" stopOpacity="0.6" />
+            <stop offset="60%" stopColor="#e5e5e5" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#e5e5e5" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="nx-sweep" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0" />
-            <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.28" />
+            <stop offset="0%" stopColor="#e5e5e5" stopOpacity="0" />
+            <stop offset="100%" stopColor="#e5e5e5" stopOpacity="0.28" />
           </linearGradient>
           <filter id="nx-glow" x="-100%" y="-100%" width="300%" height="300%">
             <feGaussianBlur stdDeviation="3" result="b" />
@@ -189,13 +189,13 @@ export function Constellation({
         </defs>
 
         {STARS.map((s, i) => (
-          <circle key={i} cx={s.x} cy={s.y} r={s.s} fill="#cbd5e1" opacity={0.35} className="nx-blink" style={{ animationDelay: `${s.d}s`, animationDuration: "3.2s" }} />
+          <circle key={i} cx={s.x} cy={s.y} r={s.s} fill="#d4d4d4" opacity={0.35} className="nx-blink" style={{ animationDelay: `${s.d}s`, animationDuration: "3.2s" }} />
         ))}
 
         {/* orbites */}
-        <circle cx={C} cy={C} r={R_SOURCES} fill="none" stroke="rgba(148,163,184,0.12)" strokeDasharray="1 7" />
-        <circle cx={C} cy={C} r={R_AGENTS} fill="none" stroke="rgba(34,211,238,0.14)" />
-        <circle cx={C} cy={C} r={R_AGENTS - 48} fill="none" stroke="rgba(148,163,184,0.07)" />
+        <circle cx={C} cy={C} r={R_SOURCES} fill="none" stroke="rgba(163,163,163,0.12)" strokeDasharray="1 7" />
+        <circle cx={C} cy={C} r={R_AGENTS} fill="none" stroke="rgba(229,229,229,0.14)" />
+        <circle cx={C} cy={C} r={R_AGENTS - 48} fill="none" stroke="rgba(163,163,163,0.07)" />
 
         {/* balayage radar autour du cœur */}
         {!reduce ? (
@@ -226,15 +226,15 @@ export function Constellation({
         {/* cœur */}
         <circle cx={C} cy={C} r={58} fill="url(#nx-core)" className="nx-breathe" />
         {running && elapsed < 1400 ? (
-          <circle cx={C} cy={C} r={30 + (elapsed / 1400) * 120} fill="none" stroke="#22d3ee" strokeOpacity={1 - elapsed / 1400} strokeWidth="1.5" />
+          <circle cx={C} cy={C} r={30 + (elapsed / 1400) * 120} fill="none" stroke="#e5e5e5" strokeOpacity={1 - elapsed / 1400} strokeWidth="1.5" />
         ) : null}
-        <circle cx={C} cy={C} r={30} fill="#0b1220" stroke="#22d3ee" strokeWidth={glowing.has("core") ? 2.5 : 1.5} filter={glowing.has("core") ? "url(#nx-glow)" : undefined} />
+        <circle cx={C} cy={C} r={30} fill="#0a0a0a" stroke="#e5e5e5" strokeWidth={glowing.has("core") ? 2.5 : 1.5} filter={glowing.has("core") ? "url(#nx-glow)" : undefined} />
         <g onClick={() => toggle("core")} style={{ cursor: "pointer" }}>
           <circle cx={C} cy={C} r={30} fill="transparent" />
-          <text x={C} y={C - 2} textAnchor="middle" fontSize="10" fill="#67e8f9" fontWeight="700" letterSpacing="2">
+          <text x={C} y={C - 2} textAnchor="middle" fontSize="10" fill="#e5e5e5" fontWeight="700" letterSpacing="2">
             NEXUS
           </text>
-          <text x={C} y={C + 11} textAnchor="middle" fontSize="7" fill="#94a3b8">
+          <text x={C} y={C + 11} textAnchor="middle" fontSize="7" fill="#a3a3a3">
             cœur
           </text>
         </g>
@@ -245,9 +245,9 @@ export function Constellation({
           const on = glowing.has(id);
           return (
             <g key={id}>
-              <circle cx={p.x} cy={p.y} r={on ? 9 : 7} fill="#0b1220" stroke={COLORS[id]} strokeWidth="1.2" filter={on ? "url(#nx-glow)" : undefined} />
+              <circle cx={p.x} cy={p.y} r={on ? 9 : 7} fill="#0a0a0a" stroke={COLORS[id]} strokeWidth="1.2" filter={on ? "url(#nx-glow)" : undefined} />
               <circle cx={p.x} cy={p.y} r={2.2} fill={COLORS[id]} />
-              <text x={p.x} y={p.y + (p.y < C ? -13 : 20)} textAnchor="middle" fontSize="8.5" fill="#94a3b8">
+              <text x={p.x} y={p.y + (p.y < C ? -13 : 20)} textAnchor="middle" fontSize="8.5" fill="#a3a3a3">
                 {SOURCE_LABELS[id]}
               </text>
             </g>
@@ -257,7 +257,7 @@ export function Constellation({
         {/* agents */}
         {RING.map((id, i) => {
           const p = pos[id];
-          const c = COLORS[id] ?? "#22d3ee";
+          const c = COLORS[id] ?? "#e5e5e5";
           const on = glowing.has(id);
           const flash = flashes.some((f) => f.agent === id && now - f.at < 2000);
           const flashAge = Math.min(1, ...flashes.filter((f) => f.agent === id).map((f) => (now - f.at) / 2000));
@@ -279,7 +279,7 @@ export function Constellation({
                 cx={p.x}
                 cy={p.y}
                 r={on ? 20 : 17}
-                fill="#0b1220"
+                fill="#0a0a0a"
                 stroke={c}
                 strokeWidth={selected === id ? 2.6 : on ? 2.2 : 1.3}
                 filter={on ? "url(#nx-glow)" : undefined}
@@ -291,7 +291,7 @@ export function Constellation({
                     return <circle key={k} cx={p.x + 25 * Math.cos(a)} cy={p.y + 25 * Math.sin(a)} r={1.8} fill={c} opacity={0.85} />;
                   })
                 : null}
-              <text x={p.x} y={p.y + (p.y < C ? -27 : 35)} textAnchor="middle" fontSize="10" fill={on ? "#f8fafc" : "#cbd5e1"} fontWeight={on ? 600 : 400}>
+              <text x={p.x} y={p.y + (p.y < C ? -27 : 35)} textAnchor="middle" fontSize="10" fill={on ? "#f8fafc" : "#d4d4d4"} fontWeight={on ? 600 : 400}>
                 {AGENTS[id]?.label}
               </text>
             </g>
@@ -325,11 +325,11 @@ export function Constellation({
             <span
               key={p.start}
               className="h-1 flex-1 rounded-full transition-colors duration-300"
-              style={{ background: phase && phase.start >= p.start ? (COLORS[p.agent] ?? "#22d3ee") : "rgba(148,163,184,0.15)" }}
+              style={{ background: phase && phase.start >= p.start ? (COLORS[p.agent] ?? "#e5e5e5") : "rgba(163,163,163,0.15)" }}
             />
           ))}
         </div>
-        <p key={phase?.start ?? "idle"} className="nx-in min-h-10 text-xs leading-relaxed text-slate-200">
+        <p key={phase?.start ?? "idle"} className="nx-in min-h-10 text-xs leading-relaxed text-neutral-200">
           {phase
             ? phase.text
             : live
@@ -342,16 +342,16 @@ export function Constellation({
         {info && selected ? (
           <div className="nx-in">
             <p className="font-medium" style={{ color: COLORS[selected] }}>
-              {info.label} <span className="text-slate-400">· {info.role}</span>
+              {info.label} <span className="text-neutral-400">· {info.role}</span>
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-slate-300">{info.detail}</p>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-1 text-xs leading-relaxed text-neutral-300">{info.detail}</p>
+            <p className="mt-2 text-xs text-neutral-500">
               {activity.get(selected)?.count24h ?? 0} message(s) sur 24 h
               {last ? ` · dernier : ${describeMessage(last, MESSAGE_LABELS)} (${formatAge((Date.now() - new Date(last.occurred_at).getTime()) / 1000)})` : ""}
             </p>
           </div>
         ) : (
-          <p className="text-xs leading-relaxed text-slate-400">
+          <p className="text-xs leading-relaxed text-neutral-400">
             Touche un agent ou le cœur pour comprendre son rôle. Les agents tournent autour du cœur ; à chaque cycle, des paquets de données
             circulent dans l&apos;ordre réel : le Marché va chercher les prix chez Coinbase, Kraken et CoinGecko, puis la décision remonte la
             chaîne jusqu&apos;au Portefeuille, toujours après le Risque.

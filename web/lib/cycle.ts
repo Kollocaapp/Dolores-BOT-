@@ -9,13 +9,13 @@ export type Phase = { start: number; end: number; agent: Node; text: string };
 
 export const SOURCES: Node[] = ["coinbase", "kraken", "coingecko"];
 
-const C = { cyan: "#22d3ee", violet: "#a78bfa", green: "#34d399", red: "#f87171", amber: "#fbbf24", blue: "#60a5fa" };
+const C = { cyan: "#e5e5e5", violet: "#c4b5fd", green: "#34d399", red: "#f87171", amber: "#fbbf24", blue: "#d4d4d8" };
 
 /** Trajets des paquets de données, en millisecondes depuis le début du cycle. */
 export const STEPS: Step[] = [
   { from: "core", to: "market", start: 400, duration: 700, color: C.cyan },
   ...SOURCES.map((s, i) => ({ from: "market" as Node, to: s, start: 1100 + i * 120, duration: 800, color: C.cyan })),
-  ...SOURCES.map((s, i) => ({ from: s, to: "market" as Node, start: 2100 + i * 120, duration: 800, color: "#e0f2fe" })),
+  ...SOURCES.map((s, i) => ({ from: s, to: "market" as Node, start: 2100 + i * 120, duration: 800, color: "#ffffff" })),
   { from: "market", to: "core", start: 3100, duration: 600, color: C.cyan },
   { from: "core", to: "strategy", start: 3700, duration: 600, color: C.violet },
   { from: "strategy", to: "core", start: 4400, duration: 600, color: C.violet },

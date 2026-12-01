@@ -153,13 +153,13 @@ export default function DashboardPage() {
             </Card>
           );
         })}
-        <Card title="Laboratoire" info={<Info text="Le robot teste en permanence d'autres méthodes que la sienne. Rien n'est appliqué sans décision humaine." />} aside={<Link className="text-xs text-cyan-300 underline" href="/laboratoire">Ouvrir</Link>}>
+        <Card title="Laboratoire" info={<Info text="Le robot teste en permanence d'autres méthodes que la sienne. Rien n'est appliqué sans décision humaine." />} aside={<Link className="text-xs text-emerald-300 underline" href="/laboratoire">Ouvrir</Link>}>
           {champion && best ? (
             <>
               <p className="text-sm">
-                En tête : <span className="font-medium text-cyan-200">{best.label}</span>
+                En tête : <span className="font-medium text-emerald-200">{best.label}</span>
               </p>
-              <p className="mono mt-1 text-xs text-slate-400">
+              <p className="mono mt-1 text-xs text-neutral-400">
                 Champion {signedPct(champion.out_of_sample_pct)} · en tête {signedPct(best.out_of_sample_pct)} (par 30 j, jamais vu)
               </p>
             </>
@@ -169,7 +169,7 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <h2 className="mt-8 mb-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+      <h2 className="mt-8 mb-3 text-xs font-semibold tracking-wider text-neutral-400 uppercase">
         Portefeuille fictif commun
         <Info term="equity" />
       </h2>
@@ -189,23 +189,23 @@ export default function DashboardPage() {
                 <AreaChart series={[{ name: "Valeur", values: curve }]} label={`Courbe de valeur de ${p.id}`} />
               </div>
               {s.paused && s.pauseReason ? <p className="mt-2 text-xs text-red-400">{s.pauseReason}</p> : null}
-              <p className="mt-2 text-xs text-slate-500">Valeur calculée par le moteur le {formatUtc(s.asOf)}.</p>
+              <p className="mt-2 text-xs text-neutral-500">Valeur calculée par le moteur le {formatUtc(s.asOf)}.</p>
             </Card>
           );
         })}
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2">
-        <Card title="Activité récente" info={<Info text="Ce que les agents et le journal viennent de faire, du plus récent au plus ancien." />} aside={<Link className="text-xs text-cyan-300 underline" href="/operations">Tout voir</Link>}>
+        <Card title="Activité récente" info={<Info text="Ce que les agents et le journal viennent de faire, du plus récent au plus ancien." />} aside={<Link className="text-xs text-emerald-300 underline" href="/operations">Tout voir</Link>}>
           {feed.length === 0 ? <Empty>Aucune activité pour l&apos;instant.</Empty> : null}
           <ul className="space-y-3">
             {feed.map((e) => (
               <li key={e.key} className="nx-in text-sm">
                 <div className="mb-0.5 flex items-center gap-2">
                   <Badge tone={e.tone}>{e.tag}</Badge>
-                  <span className="text-xs text-slate-500">{formatUtc(e.at)}</span>
+                  <span className="text-xs text-neutral-500">{formatUtc(e.at)}</span>
                 </div>
-                <p className="text-slate-200">{e.text}</p>
+                <p className="text-neutral-200">{e.text}</p>
               </li>
             ))}
           </ul>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
                 <Stat label="Buy & hold" value={`${data.backtest.result.buy_and_hold.total_return_pct} %`} />
                 <Stat label="Hasard (médiane)" value={`${data.backtest.result.random.return_pct_median} %`} />
               </div>
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-neutral-500">
                 {data.backtest.pair}, du {formatUtc(data.backtest.period_start)} au {formatUtc(data.backtest.period_end)},{" "}
                 {data.backtest.candle_count} bougies. Résultat simulé, frais et glissement inclus.
               </p>

@@ -24,17 +24,17 @@ function Frame({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-[#070b14]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-10 border-b border-white/10 bg-[#0a0a0a]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold tracking-[0.3em] text-cyan-300">NEXUS</span>
+            <span className="text-sm font-semibold tracking-[0.3em] text-emerald-300">NEXUS</span>
             <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
               SIMULATION
             </span>
           </div>
           <div className="flex items-center gap-3">
             <EmergencyStop />
-            <button className="text-sm text-slate-400 hover:text-white" onClick={() => void signOut()}>
+            <button className="text-sm text-neutral-400 hover:text-white" onClick={() => void signOut()}>
               Déconnexion
             </button>
           </div>
@@ -49,8 +49,8 @@ function Frame({ children }: { children: ReactNode }) {
                     href={item.href}
                     className={`block rounded-md px-3 py-1.5 ${
                       active
-                        ? "bg-cyan-400/15 text-cyan-200 ring-1 ring-cyan-300/30"
-                        : "text-slate-400 hover:bg-white/5 hover:text-slate-200"
+                        ? "bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-300/30"
+                        : "text-neutral-400 hover:bg-white/5 hover:text-neutral-200"
                     }`}
                   >
                     {item.label}
@@ -62,7 +62,7 @@ function Frame({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
-      <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-500">
+      <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-neutral-500">
         Fonds fictifs uniquement. Aucun ordre réel n&apos;est passé. Les performances simulées ne
         garantissent aucun résultat futur.
       </footer>

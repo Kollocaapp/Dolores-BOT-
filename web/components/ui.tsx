@@ -5,7 +5,7 @@ const TONES: Record<Tone, string> = {
   ok: "bg-emerald-500/10 text-emerald-300 ring-emerald-400/25",
   warn: "bg-amber-500/10 text-amber-300 ring-amber-400/25",
   alert: "bg-red-500/10 text-red-300 ring-red-400/25",
-  neutral: "bg-slate-500/10 text-slate-300 ring-slate-400/20",
+  neutral: "bg-neutral-500/10 text-neutral-300 ring-neutral-400/20",
 };
 
 export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
@@ -20,7 +20,7 @@ export function PageHeader({ title, description }: { title: string; description?
   return (
     <header className="mb-6">
       <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-      {description ? <p className="mt-1 text-sm text-slate-400">{description}</p> : null}
+      {description ? <p className="mt-1 text-sm text-neutral-400">{description}</p> : null}
     </header>
   );
 }
@@ -30,7 +30,7 @@ export function Card({ title, children, aside, info }: { title?: string; childre
     <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 shadow-lg shadow-black/20 backdrop-blur">
       {title || aside ? (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title ? <h2 className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
+          {title ? <h2 className="text-xs font-semibold tracking-wider text-neutral-400 uppercase">
               {title}
               {info}
             </h2> : <span />}
@@ -47,15 +47,15 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
     tone === "ok" ? "text-emerald-400" : tone === "alert" ? "text-red-400" : "";
   return (
     <div>
-      <p className="text-xs text-slate-400">{label}</p>
+      <p className="text-xs text-neutral-400">{label}</p>
       <p className={`mt-1 mono text-lg font-semibold ${color}`}>{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-slate-400">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 text-xs text-neutral-400">{hint}</p> : null}
     </div>
   );
 }
 
 export function Loading() {
-  return <p className="text-sm text-slate-400">Chargement…</p>;
+  return <p className="text-sm text-neutral-400">Chargement…</p>;
 }
 
 export function ErrorNote({ message }: { message: string }) {
@@ -65,13 +65,13 @@ export function ErrorNote({ message }: { message: string }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-slate-400">{children}</p>;
+  return <p className="text-sm text-neutral-400">{children}</p>;
 }
 
 /** Source et horodatage : obligatoires sous chaque graphique et chaque cours (cahier, section 8). */
 export function SourceNote({ source, at }: { source: string; at: string | null | undefined }) {
   return (
-    <p className="mt-2 text-xs text-slate-400">
+    <p className="mt-2 text-xs text-neutral-400">
       Source : {source} · Donnée du {formatUtc(at)}
     </p>
   );
@@ -82,7 +82,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
     <div className="-mx-4 overflow-x-auto px-4">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-xs text-slate-400 dark:border-zinc-800 dark:text-zinc-400">
+          <tr className="border-b border-zinc-200 text-xs text-neutral-400 dark:border-zinc-800 dark:text-zinc-400">
             {head.map((h) => (
               <th key={h} className="py-2 pr-4 font-medium">
                 {h}
@@ -108,10 +108,10 @@ export function LineChart({ values, label }: { values: number[]; label: string }
   const path = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   return (
     <figure>
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full text-cyan-300" role="img" aria-label={label}>
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full text-emerald-300" role="img" aria-label={label}>
         <polyline points={path} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-xs text-slate-400 tabular-nums dark:text-zinc-400">
+      <figcaption className="mt-1 flex justify-between text-xs text-neutral-400 tabular-nums dark:text-zinc-400">
         <span>Plus bas : {formatPrice(Math.min(...values))} €</span>
         <span>Plus haut : {formatPrice(Math.max(...values))} €</span>
       </figcaption>
