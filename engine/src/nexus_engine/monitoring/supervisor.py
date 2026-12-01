@@ -66,6 +66,7 @@ class Supervisor:
         control: EngineControl,
         system: SystemAgent,
         security: SecurityAgent | None = None,
+        lab: Any = None,
         clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         self.store = store
@@ -74,6 +75,8 @@ class Supervisor:
         self.control = control
         self.system = system
         self.security = security
+        self.lab = lab
+        self._lab_hour: datetime | None = None
         self.clock = clock
         self.iterations = 0
         self.consecutive_errors = 0
@@ -105,6 +108,7 @@ class Supervisor:
                 log.error("battement de cœur impossible", extra={"fields": {"error": "db"}})
             raise
         self.consecutive_errors = 0
+        self._run_lab()
         self.iterations += 1
         self.store.heartbeat(self.iterations, "ok")
         duration = round(time.monotonic() - started, 2)
@@ -117,6 +121,23 @@ class Supervisor:
         if duration > SLOW_ITERATION_S:
             # Une itération trop longue retarde les données : visible dans les journaux.
             log.warning("itération lente", extra={"fields": {"duration_s": duration}})
+
+    def _run_lab(self) -> None:
+        """Laboratoire : un cycle par heure. Une panne ici ne doit jamais gêner le moteur."""
+        if self.lab is None or self.control.state() != "running":
+            return
+        hour = self.clock().replace(minute=0, second=0, microsecond=0)
+        if self._lab_hour == hour:
+            return
+        self._lab_hour = hour
+        started = time.monotonic()
+        try:
+            summary = self.lab.run(self.clock())
+        except Exception as exc:
+            log.warning("laboratoire en échec", extra={"fields": {"error": type(exc).__name__}})
+            return
+        duration = round(time.monotonic() - started, 2)
+        log.info("cycle du laboratoire", extra={"fields": {"duration_s": duration, **summary}})
 
     def poll(self) -> int:
         return self.control.process_commands()

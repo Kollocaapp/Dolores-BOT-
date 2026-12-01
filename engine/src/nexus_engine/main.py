@@ -132,6 +132,7 @@ def engine_parameters(settings: Settings) -> dict[str, str]:
 def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé en réel
     """Assemble le moteur : collecteur, agents, surveillance. Retourne le superviseur."""
     from nexus_engine.agents.core import NexusCore
+    from nexus_engine.lab.cycle import LabCycle
     from nexus_engine.market.aggregate import floor_hour
     from nexus_engine.market.collector import Collector, backfill
     from nexus_engine.market.sources import (
@@ -212,6 +213,7 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
         control=control,
         system=SystemAgent(settings.pairs, [s.name for s in sources]),
         security=SecurityAgent(store),
+        lab=LabCycle(store, CoinbaseClient(http), settings.pairs, settings.simulation_params()),
     )
 
 
@@ -253,6 +255,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("check", help="vérifier la configuration et la base, sans rien exécuter")
     sub.add_parser("stop", help="arrêt d'urgence (même file que le panel)")
     sub.add_parser("resume", help="relancer le moteur après une pause ou un arrêt")
+    sub.add_parser("lab", help="un cycle du laboratoire d'entraînement (simulation)")
     sub.add_parser("watchdog", help="alerte si le moteur est silencieux depuis 10 min")
 
     backfill_p = sub.add_parser("backfill", help="charger l'historique (Coinbase)")
@@ -330,6 +333,27 @@ def _cmd_backtest(settings: Settings, args: argparse.Namespace) -> int:
             report["id"] = insert_backtest_run(conn, report)
 
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    return EXIT_OK
+
+
+def _cmd_lab(settings: Settings) -> int:
+    from nexus_engine.lab.cycle import LabCycle
+    from nexus_engine.market.sources import CoinbaseClient, SourceError, make_http_client
+    from nexus_engine.monitoring.repository import PostgresEngineStore
+
+    with make_http_client() as http:
+        cycle = LabCycle(
+            PostgresEngineStore(settings.database_url),
+            CoinbaseClient(http),
+            settings.pairs,
+            settings.simulation_params(),
+        )
+        try:
+            summary = cycle.run()
+        except SourceError as exc:
+            log.error("laboratoire en échec", extra={"fields": {"error": str(exc)}})
+            return EXIT_UNHEALTHY
+    log.info("cycle du laboratoire", extra={"fields": summary})
     return EXIT_OK
 
 
@@ -414,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_control(settings, "emergency_stop" if command == "stop" else "resume_engine")
     if command == "watchdog":
         return _cmd_watchdog(settings)
+    if command == "lab":
+        return _cmd_lab(settings)
 
     stop = threading.Event()
 

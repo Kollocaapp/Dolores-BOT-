@@ -17,7 +17,7 @@ OPEN, CLOSED = "open", "closed"
 BUY, SELL = "buy", "sell"
 REASON_SIGNAL, REASON_STOP = "signal", "stop_loss"
 JOURNAL_KINDS = ("decision", "fill", "stop", "skip", "pause", "start", "error", "veto")
-AGENTS = ("core", "market", "strategy", "risk", "buy", "sell", "portfolio")
+AGENTS = ("core", "market", "strategy", "risk", "buy", "sell", "portfolio", "learning")
 PORTFOLIO_FIELDS = frozenset(
     {"cash", "paused", "pause_reason", "day_start_date", "day_start_equity"}
 )
