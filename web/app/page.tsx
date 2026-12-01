@@ -19,6 +19,7 @@ import {
   fetchPortfolios,
   fetchSystemInfo,
 } from "@/lib/data";
+import { liveMode } from "@/lib/cycle";
 import { AGENTS, MESSAGE_LABELS } from "@/lib/explain";
 import { describeMessage, signedPct, strategyRows } from "@/lib/lab";
 import { useData } from "@/lib/useData";
@@ -108,7 +109,12 @@ export default function DashboardPage() {
           info={<Info text="Chaque rond est un agent : un programme avec un seul rôle. Aucun ne peut passer un ordre seul, tout passe par le Risque puis le Portefeuille." />}
           aside={<Badge tone={engineOn ? status.tone : control.state === "running" ? status.tone : control.tone}>{control.state === "running" ? status.label : control.label}</Badge>}
         >
-          <Constellation messages={data.messages} heartbeatAt={data.heartbeat?.last_seen ?? null} engineOn={engineOn} />
+          <Constellation
+            messages={data.messages}
+            heartbeatAt={data.heartbeat?.last_seen ?? null}
+            mode={liveMode(data.heartbeat?.last_seen ?? null, control.state, now)}
+            iterations={data.heartbeat?.iterations ?? null}
+          />
         </Card>
 
         <div className="space-y-4">
@@ -164,7 +170,7 @@ export default function DashboardPage() {
       </div>
 
       <h2 className="mt-8 mb-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
-        Portefeuilles fictifs
+        Portefeuille fictif commun
         <Info term="equity" />
       </h2>
       <div className="grid gap-4 md:grid-cols-2">

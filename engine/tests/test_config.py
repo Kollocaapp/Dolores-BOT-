@@ -88,7 +88,7 @@ def test_coingecko_key_optional_and_hidden():
 
 def test_simulation_defaults_match_cahier():
     s = Settings.from_env(VALID)
-    assert s.portfolios == ("utilisateur-1", "utilisateur-2")
+    assert s.portfolios == ("utilisateur-1",)
     assert s.capital == D("1000")
     params = s.simulation_params()
     assert params.fee_rate == D("0.006")
