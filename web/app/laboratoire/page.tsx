@@ -185,6 +185,7 @@ export default function LabPage() {
                     </span>
                     <span>
                       {r.trades} trades · frais {r.fees.toFixed(2)} €
+                      {r.trades > 0 ? ` (${(r.fees / r.trades).toFixed(2)} € par trade)` : ""}
                     </span>
                     <span>{bat == null ? "" : bat ? "Bat le hasard" : "Ne bat pas le hasard"}</span>
                   </div>

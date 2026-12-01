@@ -26,6 +26,11 @@ Dernière mise à jour : 1er décembre 2026.
 - Aucun ordre encore : le robot n'achète que sur croisement des moyennes 20/50 (pas de croisement à 10 h UTC).
 - Prochaine étape : vérifier le laboratoire après le cycle de 12 h, puis lire `nexus-engine report` après 2 semaines de fonctionnement continu (noter la date de début).
 
+## Améliorations du 1er décembre 2026 (soir)
+- Bilan quotidien (7 h UTC), verdict du labo non répété, alerte de source muette (5 cycles), 4 méthodes publiées de plus (Turtle, MACD, Bollinger), frais par trade affichés.
+- Migration 20261208090000_lab_familles à appliquer (workflow Supabase) AVANT le déploiement du moteur.
+- Le robot n'a passé aucun ordre depuis son démarrage (11 h 31 UTC) : normal, aucun croisement depuis. Le croisement de 9 h (BTC) a eu lieu avant son démarrage.
+
 ## Points de vigilance
 - Ne jamais coller de clé privée ou de mot de passe dans le chat ; les captures montrant la clé ont été effacées.
 - Dépôt public : Andreas peut le repasser en privé (Settings → Danger Zone). setup.sh n'est alors plus téléchargeable depuis le serveur.

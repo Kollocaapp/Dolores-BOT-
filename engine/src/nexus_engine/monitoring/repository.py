@@ -49,6 +49,71 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
             )
             return cur.rowcount
 
+    def daily_stats(self, start: datetime, end: datetime, pairs: Sequence[str]) -> dict[str, Any]:
+        """Chiffres d'une période [start, end) pour le bilan quotidien. Rien n'est estimé."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                select
+                  count(*) filter (where opened_at >= %(s)s and opened_at < %(e)s),
+                  count(*) filter (where closed_at >= %(s)s and closed_at < %(e)s),
+                  count(*) filter (where closed_at >= %(s)s and closed_at < %(e)s and pnl > 0),
+                  count(*) filter (where closed_at >= %(s)s and closed_at < %(e)s and pnl < 0),
+                  count(*) filter (where closed_at >= %(s)s and closed_at < %(e)s
+                                   and exit_reason = 'stop_loss'),
+                  coalesce(sum(pnl) filter (where closed_at >= %(s)s and closed_at < %(e)s), 0)
+                from public.positions
+                """,
+                {"s": start, "e": end},
+            )
+            buys, closed, wins, losses, stops, pnl = cur.fetchone()
+            cur.execute(
+                "select kind, count(*) from public.journal "
+                "where occurred_at >= %s and occurred_at < %s and kind in ('pause','veto','error') "
+                "group by kind",
+                (start, end),
+            )
+            kinds = dict(cur.fetchall())
+            cur.execute(
+                """
+                select
+                  (select sum(equity) from (select distinct on (portfolio_id) equity
+                     from public.equity_snapshots where at >= %(s)s and at < %(e)s
+                     order by portfolio_id, at asc) a),
+                  (select sum(equity) from (select distinct on (portfolio_id) equity
+                     from public.equity_snapshots where at >= %(s)s and at < %(e)s
+                     order by portfolio_id, at desc) b)
+                """,
+                {"s": start, "e": end},
+            )
+            equity_start, equity_end = cur.fetchone()
+            market: dict[str, float] = {}
+            for pair in pairs:
+                cur.execute(
+                    "select (array_agg(open order by open_time asc))[1], "
+                    "(array_agg(close order by open_time desc))[1] "
+                    "from public.candles where source = 'coinbase' and pair = %s "
+                    "and interval_s = 3600 and open_time >= %s and open_time < %s",
+                    (pair, start, end),
+                )
+                first, last = cur.fetchone()
+                if first and last:
+                    market[pair] = float((last / first - 1) * 100)
+        return {
+            "buys": int(buys),
+            "closed": int(closed),
+            "wins": int(wins),
+            "losses": int(losses),
+            "stop_loss": int(stops),
+            "pnl": float(pnl),
+            "pauses": int(kinds.get("pause", 0)),
+            "vetoes": int(kinds.get("veto", 0)),
+            "errors": int(kinds.get("error", 0)),
+            "equity_start": None if equity_start is None else float(equity_start),
+            "equity_end": None if equity_end is None else float(equity_end),
+            "market": market,
+        }
+
     # --- commandes ----------------------------------------------------------------------------
 
     def load_pending_commands(self) -> list[Command]:

@@ -47,10 +47,13 @@ class LabCycle:
                 continue
             self.store.lab_save(pair, now, rows)
             forward_days = next(r.forward_days for r in rows if r.is_champion) or 0.0
-            _, payload = verdict(pair, rows, forward_days=forward_days)
-            self.store.commit(
-                [Publish(AgentMessage(now, "learning", "lab_verdict", payload, pair=pair))]
-            )
+            text, payload = verdict(pair, rows, forward_days=forward_days)
+            key = f"lab.verdict.{pair}"
+            if self.store.lab_info(key) != text:  # un verdict identique n'est pas répété
+                self.store.commit(
+                    [Publish(AgentMessage(now, "learning", "lab_verdict", payload, pair=pair))]
+                )
+                self.store.lab_set_info({key: text})
             sims += len(VARIANTS) * 7 + 22
             done += 1
         cycles = int(self.store.lab_info("lab.cycles") or 0) + 1

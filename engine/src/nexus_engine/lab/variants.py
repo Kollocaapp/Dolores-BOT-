@@ -8,7 +8,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from nexus_engine.backtest.simulation import Strategy
-from nexus_engine.backtest.strategies import DonchianBreakout, RsiReversion, SmaCrossover
+from nexus_engine.backtest.strategies import (
+    BollingerReversion,
+    DonchianBreakout,
+    MacdCrossover,
+    RsiReversion,
+    SmaCrossover,
+)
 
 CHAMPION_ID = "sma_20_50"  # la stratégie qui pilote réellement les portefeuilles fictifs
 
@@ -17,7 +23,7 @@ CHAMPION_ID = "sma_20_50"  # la stratégie qui pilote réellement les portefeuil
 class Variant:
     id: str
     label: str
-    family: str  # sma, breakout, rsi
+    family: str  # sma, breakout, rsi, macd, bollinger
     params: dict[str, int]
     explanation: str
     build: Callable[[Sequence[Decimal]], Strategy]
@@ -104,6 +110,55 @@ VARIANTS: tuple[Variant, ...] = (
         ),
         build=lambda closes: DonchianBreakout(closes, entry=12, exit_=6),
         warmup=14,
+    ),
+    # Méthodes publiées, figées le 1er décembre 2026 avant toute lecture de leurs résultats.
+    Variant(
+        id="turtle_20j",
+        label="Turtle 20 jours (480/240 h)",
+        family="breakout",
+        params={"entry": 480, "exit": 240},
+        explanation=(
+            "Système des Turtle Traders (années 1980) : achat au plus haut de 20 jours, "
+            "vente sous le plus bas de 10 jours. Une méthode célèbre de suivi de tendance."
+        ),
+        build=lambda closes: DonchianBreakout(closes, entry=480, exit_=240),
+        warmup=482,
+    ),
+    Variant(
+        id="turtle_55j",
+        label="Turtle 55 jours (1320/480 h)",
+        family="breakout",
+        params={"entry": 1320, "exit": 480},
+        explanation=(
+            "Deuxième système des Turtle Traders : achat au plus haut de 55 jours, vente sous "
+            "le plus bas de 20 jours. Très peu de signaux, mais sur les grandes tendances."
+        ),
+        build=lambda closes: DonchianBreakout(closes, entry=1320, exit_=480),
+        warmup=1322,
+    ),
+    Variant(
+        id="macd_12_26_9",
+        label="MACD 12/26/9",
+        family="macd",
+        params={"fast": 12, "slow": 26, "signal": 9},
+        explanation=(
+            "Indicateur classique : compare deux moyennes exponentielles, achète quand "
+            "l'élan haussier dépasse sa moyenne, vend quand il passe en dessous."
+        ),
+        build=lambda closes: MacdCrossover(closes, fast=12, slow=26, signal=9),
+        warmup=80,
+    ),
+    Variant(
+        id="bollinger_20_2",
+        label="Bollinger 20 (2 écarts-types)",
+        family="bollinger",
+        params={"period": 20, "width": 2},
+        explanation=(
+            "Retour à la moyenne : achète quand le prix chute sous sa bande basse (excès "
+            "de baisse), vend quand il revient à sa moyenne."
+        ),
+        build=lambda closes: BollingerReversion(closes, period=20, width=2),
+        warmup=22,
     ),
     Variant(
         id="rsi_14_30_70",
