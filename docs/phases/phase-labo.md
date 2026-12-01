@@ -24,3 +24,13 @@ Premier cycle sur données réelles (BTC et ETH, 1er décembre 2026) : toutes le
 
 ## Migration
 `20261207090000_lab.sql` (agent `learning`, table `lab_results`).
+
+## Animations en direct sur de vraies données (1er décembre 2026)
+- Le moteur publie deux messages par cycle dans `agent_messages` : « scan » (agent Marché : prix reçu de chaque source, âge de la donnée, sources en panne, cours de référence CoinGecko, anomalies) et « cycle » (Cœur : signal et moyennes par paire, décisions, refus, exécutions, valeur et pause du portefeuille). Aucune migration : la table existait.
+- Les traces ne servent qu'à voir : purgées après 3 jours (`prune_traces`, une fois par heure). Une panne de trace n'interrompt jamais un cycle.
+- Panel : un cycle animé démarre à chaque nouveau message « cycle » réellement écrit. Les paquets, les prix affichés sur chaque source, les phrases de chaque étape (monospace vert) viennent de ces messages. Une source en panne ou trop ancienne passe en rouge ; le Risque ou le Portefeuille passent en pointillés rouges si les achats sont suspendus ou le portefeuille en pause.
+- La chorégraphie (durée des étapes) reste dessinée à l'avance ; seul son contenu est réel. Sans moteur actif, l'animation est marquée « Aperçu ».
+
+## Journaux : rapport et arrêt d'urgence
+- Journaux : onglet « Rapport » (résultat total, gagnants, perdants, taux de réussite, frais, meilleure et pire vente, tous les achats avec gain ou perte, pauses du portefeuille et du moteur, période 7 j / 30 j / tout) et onglet « Événements ».
+- Arrêt d'urgence : bouton discret, fenêtre de confirmation où il faut maintenir le bouton rouge 1,2 s (Échap ou Annuler pour quitter). Même commande qu'avant (`emergency_stop`).

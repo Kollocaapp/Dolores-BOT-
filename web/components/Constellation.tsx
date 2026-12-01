@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { CYCLE_MS, PHASES, SOURCES, activeNodes, curvePoint, packetsAt, phaseAt, type Node } from "@/lib/cycle";
 import { AGENTS, MESSAGE_LABELS } from "@/lib/explain";
 import { agentActivity, describeMessage, newMessages } from "@/lib/lab";
+import { phaseDetail, sourceState, traceAge, type Trace } from "@/lib/trace";
 import type { AgentMessageRow } from "@/lib/types";
-import { formatAge } from "@/lib/views";
+import { formatAge, formatPrice } from "@/lib/views";
 
 const SIZE = 400;
 const C = SIZE / 2;
@@ -102,11 +103,15 @@ export function Constellation({
   heartbeatAt,
   mode,
   iterations,
+  trace,
+  pairs,
 }: {
   messages: AgentMessageRow[];
   heartbeatAt: string | null;
   mode: "direct" | "apercu";
   iterations: number | null;
+  trace: Trace;
+  pairs: string[];
 }) {
   const reduce = useReducedMotion();
   const now = useClock(!reduce);
@@ -116,12 +121,19 @@ export function Constellation({
   const lastId = useRef<number | null>(null);
   const lastBeat = useRef<string | null>(null);
 
-  // Direct : un cycle à chaque nouveau signal de vie. Aperçu : un cycle toutes les ~12 s.
+  // Direct : un cycle animé à chaque nouveau message « cycle » réellement écrit par le moteur
+  // (ou, si le moteur n'envoie pas encore de trace, à chaque signal de vie). Aperçu : démonstration.
+  const lastCycle = useRef<number | null>(null);
   useEffect(() => {
     if (mode !== "direct") return;
-    if (heartbeatAt && heartbeatAt !== lastBeat.current) setCycleStart(performance.now());
+    if (trace.cycleId != null) {
+      if (lastCycle.current != null && trace.cycleId !== lastCycle.current) setCycleStart(performance.now());
+      lastCycle.current = trace.cycleId;
+      return;
+    }
+    if (heartbeatAt && lastBeat.current && heartbeatAt !== lastBeat.current) setCycleStart(performance.now());
     lastBeat.current = heartbeatAt;
-  }, [heartbeatAt, mode]);
+  }, [heartbeatAt, mode, trace.cycleId]);
 
   useEffect(() => {
     if (mode !== "apercu" || reduce) return;
@@ -155,6 +167,13 @@ export function Constellation({
   const info = selected && selected in AGENTS ? AGENTS[selected] : null;
   const last = selected ? activity.get(selected)?.last : null;
   const live = mode === "direct";
+  const mainPair = pairs[0] ?? "BTC/EUR";
+  const hasTrace = live && trace.cycleId != null;
+  const sources = Object.fromEntries(SOURCES.map((id) => [id, sourceState(hasTrace ? trace.scan : null, mainPair, id)]));
+  const detail = hasTrace && phase ? phaseDetail(phase.agent, trace, pairs) : null;
+  const age = traceAge(trace, new Date());
+  const riskBlocked = hasTrace && trace.cycle != null && !trace.cycle.buying_allowed;
+  const paused = hasTrace && trace.cycle != null && Object.values(trace.cycle.portfolios).some((p) => p.paused);
 
   const toggle = (id: Node) => setSelected((s) => (s === id ? null : id));
 
@@ -165,7 +184,10 @@ export function Constellation({
           <span className={`h-2 w-2 rounded-full bg-current ${live ? "nx-blink" : ""}`} />
           {live ? "En direct" : "Aperçu"}
         </span>
-        <span className="mono text-neutral-500">{iterations == null ? "" : `cycle n° ${iterations.toLocaleString("fr-FR")}`}</span>
+        <span className="mono text-neutral-500">
+          {iterations == null ? "" : `cycle n° ${iterations.toLocaleString("fr-FR")}`}
+          {age != null && live ? ` · mesuré il y a ${Math.round(age)} s` : ""}
+        </span>
       </div>
 
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto w-full max-w-md touch-manipulation select-none" role="img" aria-label="Le cœur NEXUS, ses agents et les sources de prix, en mouvement">
@@ -245,11 +267,20 @@ export function Constellation({
           const on = glowing.has(id);
           return (
             <g key={id}>
-              <circle cx={p.x} cy={p.y} r={on ? 9 : 7} fill="#0a0a0a" stroke={COLORS[id]} strokeWidth="1.2" filter={on ? "url(#nx-glow)" : undefined} />
-              <circle cx={p.x} cy={p.y} r={2.2} fill={COLORS[id]} />
-              <text x={p.x} y={p.y + (p.y < C ? -13 : 20)} textAnchor="middle" fontSize="8.5" fill="#a3a3a3">
+              <circle cx={p.x} cy={p.y} r={on ? 9 : 7} fill="#0a0a0a" stroke={sources[id]?.ok === false ? "#f87171" : COLORS[id]} strokeWidth="1.2" filter={on ? "url(#nx-glow)" : undefined} />
+              <circle cx={p.x} cy={p.y} r={2.2} fill={sources[id]?.ok === false ? "#f87171" : COLORS[id]} />
+              <text x={p.x} y={p.y + (p.y < C ? -22 : 20)} textAnchor="middle" fontSize="8.5" fill={sources[id]?.ok === false ? "#fca5a5" : "#a3a3a3"}>
                 {SOURCE_LABELS[id]}
               </text>
+              {sources[id]?.price != null ? (
+                <text x={p.x} y={p.y + (p.y < C ? -12 : 30)} textAnchor="middle" fontSize="8" fill="#e5e5e5" className="mono">
+                  {formatPrice(sources[id]!.price)} €
+                </text>
+              ) : sources[id]?.note ? (
+                <text x={p.x} y={p.y + (p.y < C ? -12 : 30)} textAnchor="middle" fontSize="7.5" fill="#fca5a5">
+                  {sources[id]!.note}
+                </text>
+              ) : null}
             </g>
           );
         })}
@@ -280,7 +311,8 @@ export function Constellation({
                 cy={p.y}
                 r={on ? 20 : 17}
                 fill="#0a0a0a"
-                stroke={c}
+                stroke={(id === "risk" && riskBlocked) || (id === "portfolio" && paused) ? "#f87171" : c}
+                strokeDasharray={(id === "risk" && riskBlocked) || (id === "portfolio" && paused) ? "3 3" : undefined}
                 strokeWidth={selected === id ? 2.6 : on ? 2.2 : 1.3}
                 filter={on ? "url(#nx-glow)" : undefined}
               />
@@ -303,15 +335,17 @@ export function Constellation({
           const a = pos[pk.from];
           const b = pos[pk.to];
           const ctrl = control(a, b);
+          const bad = [pk.from, pk.to].some((n) => sources[n]?.ok === false);
+          const color = bad ? "#f87171" : pk.color;
           return (
             <g key={pk.key}>
               {[0.12, 0.08, 0.04].map((lag, k) => {
                 const q = curvePoint(a, b, ctrl, Math.max(0, pk.progress - lag));
-                return <circle key={k} cx={q.x} cy={q.y} r={1.2 + k * 0.6} fill={pk.color} opacity={0.15 + k * 0.15} />;
+                return <circle key={k} cx={q.x} cy={q.y} r={1.2 + k * 0.6} fill={color} opacity={0.15 + k * 0.15} />;
               })}
               {(() => {
                 const q = curvePoint(a, b, ctrl, pk.progress);
-                return <circle cx={q.x} cy={q.y} r={4.6} fill={pk.color} filter="url(#nx-glow)" />;
+                return <circle cx={q.x} cy={q.y} r={4.6} fill={color} filter="url(#nx-glow)" />;
               })()}
             </g>
           );
@@ -333,9 +367,19 @@ export function Constellation({
           {phase
             ? phase.text
             : live
-              ? "En attente du prochain cycle : le moteur envoie un signal de vie environ chaque minute."
+              ? "En attente du prochain cycle : le moteur en lance un environ chaque minute."
               : "Le moteur est à l'arrêt : ce cycle est une illustration fidèle de la chaîne réelle. Il passera en direct dès que le serveur tournera."}
         </p>
+        {detail ? (
+          <p key={`d-${phase?.start}`} className="nx-in mono mt-2 rounded-lg bg-black/40 p-2 text-[11px] leading-relaxed whitespace-pre-line text-emerald-200">
+            {detail}
+          </p>
+        ) : null}
+        {live && !phase && hasTrace ? (
+          <p className="mono mt-2 rounded-lg bg-black/40 p-2 text-[11px] leading-relaxed whitespace-pre-line text-neutral-300">
+            {["Dernier cycle réel :", phaseDetail("market", trace, pairs), phaseDetail("portfolio", trace, pairs)].filter(Boolean).join("\n")}
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-2 min-h-20 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">

@@ -12,6 +12,9 @@ Dernière mise à jour : 1er décembre 2026.
 - Un seul portefeuille fictif commun : `utilisateur-1` (le portefeuille 2 et ses données sont supprimés, configuration par défaut mise à jour).
 - Panel : constellation animée en direct (agents en orbite, Marché qui va chercher les prix chez Coinbase, Kraken et CoinGecko, paquets de données dans l'ordre réel de la chaîne). Sans moteur actif, l'animation est marquée « Aperçu ».
 
+- Animations 100 % branchées sur le moteur : messages « scan » et « cycle » écrits à chaque cycle (voir `docs/phases/phase-labo.md`). Journaux : rapport des achats gagnants/perdants et des pauses. Arrêt d'urgence : maintenir 1,2 s pour confirmer.
+- Palette : fond noir, gris neutres, vert en accent.
+
 ## À faire demain (2 décembre 2026)
 1. Louer le serveur cloud puis suivre `docs/serveur.md` : `infra/server/setup.sh`, 3 secrets GitHub (`NEXUS_DEPLOY_HOST`, `NEXUS_DEPLOY_HOST_KEY`, `NEXUS_DEPLOY_SSH_KEY`), workflow « Déploiement du moteur », puis variable de dépôt `NEXUS_SERVER_ACTIVE=true`.
 2. Générer une nouvelle paire VAPID sur le serveur (`nexus-engine vapid`), mettre la clé publique dans Vercel (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`), la clé privée dans l'environnement du moteur.

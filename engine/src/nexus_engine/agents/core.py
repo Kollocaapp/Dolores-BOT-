@@ -28,6 +28,7 @@ from nexus_engine.market.aggregate import MarketView, build_view, floor_hour, fl
 from nexus_engine.market.models import Candle
 from nexus_engine.portfolio.ledger import equity_of
 from nexus_engine.portfolio.model import (
+    AgentMessage,
     JournalEntry,
     Log,
     Op,
@@ -167,6 +168,7 @@ class NexusCore:
         )
         if comparison is not None:
             self.store.commit([Publish(comparison)])
+        self._trace(now, views, signals, equities, report)
         return report
 
     def _run_portfolio(
@@ -258,6 +260,46 @@ class NexusCore:
             self._count(report, "decisions" if approval else "vetoes", committed)
 
         return ctx.equity
+
+    def _trace(
+        self,
+        now: datetime,
+        views: dict[str, MarketView],
+        signals: dict[str, MarketSignal],
+        equities: dict[str, Decimal],
+        report: StepReport,
+    ) -> None:
+        """Photographie du cycle pour le panel : ce que chaque agent vient de constater."""
+        try:
+            pairs = {}
+            for pair, signal in signals.items():
+                view = views[pair]
+                age = (now - view.minutes[-1].close_time).total_seconds() if view.minutes else None
+                pairs[pair] = {
+                    **signal.payload(),
+                    "price": None if view.price is None else str(view.price),
+                    "age_s": None if age is None else round(age, 1),
+                }
+            portfolios = {}
+            for portfolio in self.store.load_portfolios():
+                positions = self.store.load_positions(portfolio.id, open_only=True)
+                portfolios[portfolio.id] = {
+                    "equity": str(equities.get(portfolio.id, portfolio.cash)),
+                    "cash": str(portfolio.cash),
+                    "open_positions": len(positions),
+                    "paused": portfolio.paused,
+                }
+            payload = {
+                "pairs": pairs,
+                "portfolios": portfolios,
+                "counts": report.as_dict(),
+                "buying_allowed": bool(self._trading_allowed()),
+            }
+            self.store.commit([Publish(AgentMessage(now, "core", "cycle", payload))])
+        except Exception as exc:  # la trace ne doit jamais interrompre un cycle
+            log.warning(
+                "trace du cycle impossible", extra={"fields": {"error": type(exc).__name__}}
+            )
 
     # --- utilitaires ----------------------------------------------------------------------
 
