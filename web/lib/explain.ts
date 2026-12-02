@@ -69,6 +69,12 @@ export const GLOSSARY = {
   buy_and_hold: "Tout investir au début et ne jamais vendre. La référence à battre pour justifier de trader.",
   live_price:
     "Cours reçu en direct de Coinbase par ton navigateur. C'est de l'affichage : le robot, lui, décide uniquement sur les données qu'il a vérifiées.",
+  significance:
+    "Part des 100 stratégies au hasard (même rythme d'achats que le champion) que la méthode bat sur la période jamais vue. Sous 90 %, le résultat peut s'expliquer par la chance. Attention : une méthode qui achète rarement perd moins que le hasard dans un marché qui baisse, sans être meilleure pour autant.",
+  cost_stress:
+    "Le même test avec des frais et un glissement doublés. Une méthode qui s'effondre ici dépend trop de frais bas pour être fiable.",
+  regimes:
+    "Résultat de chaque tranche de 30 jours selon le marché : en hausse (plus de 5 %), en baisse (moins de 5 %) ou plat. Une bonne méthode ne doit pas briller dans un seul type de marché.",
   promotion:
     "Une méthode ne remplace le champion que si elle le bat sur chaque tranche, bat le hasard et tient 14 jours en conditions réelles. Même alors, un humain décide.",
 } as const;

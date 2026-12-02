@@ -7,7 +7,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from nexus_engine.backtest.simulation import SimulationParams
-from nexus_engine.lab.runner import HOURS_PER_DAY, WINDOW_DAYS, evaluate_pair, verdict
+from nexus_engine.lab.runner import (
+    HOURS_PER_DAY,
+    RANDOM_SEEDS,
+    WINDOW_DAYS,
+    evaluate_pair,
+    verdict,
+)
 from nexus_engine.lab.variants import VARIANTS
 from nexus_engine.market.aggregate import floor_hour
 from nexus_engine.market.collector import backfill
@@ -54,7 +60,7 @@ class LabCycle:
                     [Publish(AgentMessage(now, "learning", "lab_verdict", payload, pair=pair))]
                 )
                 self.store.lab_set_info({key: text})
-            sims += len(VARIANTS) * 7 + 22
+            sims += len(VARIANTS) * 10 + RANDOM_SEEDS + 2
             done += 1
         cycles = int(self.store.lab_info("lab.cycles") or 0) + 1
         total = int(self.store.lab_info("lab.sims") or 0) + sims

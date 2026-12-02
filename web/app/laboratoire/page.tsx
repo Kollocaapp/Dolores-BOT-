@@ -8,18 +8,20 @@ import { Badge, Card, Empty, ErrorNote, Loading, PageHeader, Stat } from "@/comp
 import { fetchAgentMessages, fetchLabResults, fetchSystemInfo } from "@/lib/data";
 import { GLOSSARY } from "@/lib/explain";
 import {
-  beatsRandom,
   formatCountdown,
   overfitGap,
   overfitLabel,
   reference,
   secondsToNextCycle,
   signedPct,
+  significanceLabel,
   strategyRows,
   tonePct,
 } from "@/lib/lab";
 import { useData } from "@/lib/useData";
 import { formatAge, formatUtc } from "@/lib/views";
+
+const REGIME_LABELS = { hausse: "Marché en hausse", baisse: "Marché en baisse", plat: "Marché plat" } as const;
 
 const PAIRS = ["BTC/EUR", "ETH/EUR"];
 
@@ -70,7 +72,7 @@ export default function LabPage() {
     <>
       <PageHeader
         title="Laboratoire d'entraînement"
-        description="Le robot met 8 méthodes en concurrence chaque heure. Il apprend ce qui tient dans le temps, sans jamais modifier ses décisions tout seul."
+        description="Le robot met 23 méthodes en concurrence chaque heure. Il apprend ce qui tient dans le temps, sans jamais modifier ses décisions tout seul."
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -129,7 +131,7 @@ export default function LabPage() {
             {rows.map((r, i) => {
               const gap = overfitGap(r);
               const tag = overfitLabel(gap);
-              const bat = beatsRandom(r, random);
+              const sig = significanceLabel(r.random_beaten_pct);
               return (
                 <Card key={r.variant}>
                   <div className="flex items-start justify-between gap-2">
@@ -187,9 +189,26 @@ export default function LabPage() {
                       {r.trades} trades · frais {r.fees.toFixed(2)} €
                       {r.trades > 0 ? ` (${(r.fees / r.trades).toFixed(2)} € par trade)` : ""}
                     </span>
-                    <span>{bat == null ? "" : bat ? "Bat le hasard" : "Ne bat pas le hasard"}</span>
+                    <span>
+                      <Badge tone={sig.tone}>{sig.label}</Badge>
+                      <Info term="significance" />
+                    </span>
+                    <span>
+                      Frais doublés : <span className="mono">{signedPct(r.cost_stress_pct)}</span>
+                      <Info term="cost_stress" />
+                    </span>
                   </div>
-                  {r.fold_pcts.length > 0 ? (
+                  {r.regimes && r.regimes.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-400">
+                      {r.regimes.map((g, k) => (
+                        <span key={k} className="rounded-md bg-white/5 px-2 py-0.5">
+                          {REGIME_LABELS[g.regime]} ({signedPct(g.market_pct, 0)}) :{" "}
+                          <span className={`mono ${g.strategy_pct >= 0 ? "text-emerald-400" : "text-red-400"}`}>{signedPct(g.strategy_pct, 1)}</span>
+                        </span>
+                      ))}
+                      <Info term="regimes" />
+                    </div>
+                  ) : r.fold_pcts.length > 0 ? (
                     <p className="mono mt-2 text-[11px] text-neutral-500">Tranches de 30 j : {r.fold_pcts.map((f) => signedPct(f, 1)).join(" · ")}</p>
                   ) : null}
                 </Card>
@@ -217,7 +236,7 @@ export default function LabPage() {
       <Card title="Comment le robot s'entraîne">
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-neutral-300">
           <li>
-            <b className="text-neutral-100">Chaque heure</b>, 8 méthodes sont rejouées sur 180 jours de vrais prix, avec les frais et le glissement réels.
+            <b className="text-neutral-100">Chaque heure</b>, 23 méthodes sont rejouées sur 180 jours de vrais prix, avec les frais et le glissement réels.
           </li>
           <li>
             <b className="text-neutral-100">Apprentissage contre jamais vu</b> : les 90 jours les plus anciens servent à « apprendre », les 90 plus récents à vérifier. Une méthode qui brille sur l&apos;ancien et s&apos;effondre sur le récent a seulement mémorisé le passé.

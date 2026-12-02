@@ -46,6 +46,14 @@ export function secondsToNextCycle(lastRunIso: string | null | undefined, now: D
   return Math.max(0, Math.round((next.getTime() - now.getTime()) / 1000));
 }
 
+/** Lecture de la part du hasard battue (seuil de 90 %). */
+export function significanceLabel(pct: number | null | undefined): { label: string; tone: Tone } {
+  if (pct == null) return { label: "Non mesuré", tone: "neutral" };
+  if (pct >= 90) return { label: `Bat ${Math.round(pct)} % du hasard`, tone: "ok" };
+  if (pct >= 50) return { label: `Bat ${Math.round(pct)} % du hasard (insuffisant)`, tone: "warn" };
+  return { label: `Bat ${Math.round(pct)} % du hasard`, tone: "alert" };
+}
+
 export function formatCountdown(seconds: number | null): string {
   if (seconds == null) return "—";
   const m = Math.floor(seconds / 60);

@@ -79,6 +79,20 @@ Effet : la collecte horaire provisoire de GitHub s'arrête (le serveur collecte 
 | Voir les journaux | `cd /opt/nexus && docker compose logs --tail 100 engine` |
 | Rapport de validation | `docker compose exec engine nexus-engine report --days 30` |
 
+## Santé du serveur (automatique)
+
+Le workflow **Santé du serveur** (toutes les 6 heures, actif avec `NEXUS_SERVER_ACTIVE=true`) se connecte au serveur avec la clé de déploiement et vérifie le disque (seuil 85 %), la mémoire (seuil 90 %) et l'état du conteneur du moteur. Il ne modifie rien. En cas de problème, le job échoue et GitHub envoie un e-mail. On peut aussi le lancer à la main : https://github.com/Kollocaapp/Dolores-BOT-/actions/workflows/server-health.yml
+
+## Test de reprise (à faire une fois)
+
+Critère de la phase 8 : le moteur doit repartir seul. À faire depuis la console DigitalOcean (Access → Launch Droplet Console), connecté en `root` :
+
+1. **Plantage du moteur** : `docker kill $(docker ps -q --filter name=engine)`. Attendre 1 minute : `docker ps` doit montrer le moteur de nouveau « Up » (redémarrage automatique). Le panel repasse « En direct ».
+2. **Redémarrage du serveur** : `reboot`. Attendre 2 à 3 minutes, sans rien faire. Le moteur doit repartir tout seul ; le panel doit montrer un nouveau signal de vie.
+3. Noter le résultat (date, durée de l'interruption) dans `docs/phases/phase-8.md`.
+
+Pendant ces tests, aucun ordre n'est perdu : un ordre en attente est exécuté au prochain cycle ou annulé avec une explication dans le journal.
+
 ## Sécurité du serveur
 
 - **Aucun port ouvert** à part le SSH : le moteur n'accepte aucune connexion entrante.

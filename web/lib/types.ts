@@ -176,4 +176,7 @@ export type LabResult = {
   win_rate_pct: number | null;
   score: number | null;
   curve: number[];
+  random_beaten_pct: number | null;
+  cost_stress_pct: number | null;
+  regimes: { regime: "hausse" | "baisse" | "plat"; market_pct: number; strategy_pct: number }[];
 };

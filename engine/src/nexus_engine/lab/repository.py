@@ -59,8 +59,9 @@ _UPSERT = """
 insert into public.lab_results
   (pair, variant, label, family, explanation, params, is_champion, computed_at, window_days,
    in_sample_pct, out_of_sample_pct, fold_pcts, forward_pct, forward_days, drawdown_pct,
-   trades, fees, win_rate_pct, score, curve)
-values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+   trades, fees, win_rate_pct, score, curve, random_beaten_pct, cost_stress_pct, regimes)
+values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+        %s, %s, %s)
 on conflict (pair, variant) do update set
   label = excluded.label, family = excluded.family, explanation = excluded.explanation,
   params = excluded.params, is_champion = excluded.is_champion,
@@ -69,7 +70,9 @@ on conflict (pair, variant) do update set
   fold_pcts = excluded.fold_pcts, forward_pct = excluded.forward_pct,
   forward_days = excluded.forward_days, drawdown_pct = excluded.drawdown_pct,
   trades = excluded.trades, fees = excluded.fees, win_rate_pct = excluded.win_rate_pct,
-  score = excluded.score, curve = excluded.curve
+  score = excluded.score, curve = excluded.curve,
+  random_beaten_pct = excluded.random_beaten_pct, cost_stress_pct = excluded.cost_stress_pct,
+  regimes = excluded.regimes
 """
 
 
@@ -95,4 +98,7 @@ def _args(pair: str, now: datetime, r: VariantResult) -> tuple[Any, ...]:
         r.win_rate_pct,
         r.score,
         Jsonb(r.curve),
+        r.random_beaten_pct,
+        r.cost_stress_pct,
+        Jsonb(r.regimes),
     )
