@@ -41,7 +41,7 @@ export default function MarketPage() {
               <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Stat label="Dernier cours" value={minute ? `${formatPrice(minute.close)} €` : "—"} />
                 <Stat label={`Variation sur ${hours.length} h`} value={formatPct(change)} tone={change == null ? undefined : change >= 0 ? "ok" : "alert"} />
-                <Stat label="Début de la période" value={first ? formatUtc(first.open_time) : "—"} />
+                <Stat label="Période" value={<span className="text-sm">{first ? `depuis ${formatUtc(first.open_time).slice(0, 10)}` : "—"}</span>} />
               </div>
               <LineChart values={closes} label={`Clôtures horaires ${pair}`} />
               <SourceNote source={`${PRICE_SOURCE}, bougies d'une heure`} at={last ? closeTime(last.open_time, last.interval_s) : null} />

@@ -84,6 +84,9 @@ export type Candle = {
   interval_s: number;
   open_time: string;
   close: number;
+  open?: number;
+  high?: number;
+  low?: number;
 };
 
 export type BacktestRun = {

@@ -13,8 +13,10 @@ export function AreaChart({
   const width = 600;
   const all = series.flatMap((s) => s.values);
   if (all.length < 2) return <p className="text-sm text-neutral-500">Pas encore assez de points pour tracer la courbe.</p>;
-  const min = Math.min(...all);
-  const max = Math.max(...all);
+  // Valeur constante : la courbe est tracée au milieu, pas collée en bas.
+  const flat = Math.min(...all) === Math.max(...all);
+  const min = Math.min(...all) - (flat ? 1 : 0);
+  const max = Math.max(...all) + (flat ? 1 : 0);
   const span = max - min || 1;
   return (
     <figure>

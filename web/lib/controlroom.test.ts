@@ -151,3 +151,13 @@ describe("phrase d'état", () => {
     expect(headline({ ...base, openPositions: 2, pendingOrders: 1 }).text).toMatch(/2 position\(s\) ouverte\(s\) surveillée\(s\), 1 ordre\(s\) en attente/);
   });
 });
+
+describe("graphiques", () => {
+  it("moyenne mobile simple", async () => {
+    const { sma, changePct } = await import("./controlroom");
+    expect(sma([1, 2, 3, 4], 2)).toEqual([null, 1.5, 2.5, 3.5]);
+    expect(sma([5], 3)).toEqual([null]);
+    expect(changePct([100, 110])).toBeCloseTo(10, 10);
+    expect(changePct([])).toBeNull();
+  });
+});
