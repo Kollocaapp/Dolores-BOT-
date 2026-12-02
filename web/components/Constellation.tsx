@@ -109,19 +109,38 @@ function Pill({ at, text, sub, color, strong, warn }: { at: Pt; text: string; su
   );
 }
 
-function useClock(enabled: boolean): number {
+/** Horloge d'animation limitée à 30 images/s (assez fluide, deux fois moins coûteuse). */
+function useClock(enabled: boolean, fps = 30): number {
   const [now, setNow] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
   useEffect(() => {
     if (!enabled) return;
     let frame = 0;
+    let last = 0;
+    const gap = 1000 / fps;
     const loop = (t: number) => {
-      setNow(t);
+      if (t - last >= gap) {
+        last = t;
+        setNow(t);
+      }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [enabled]);
+  }, [enabled, fps]);
   return now;
+}
+
+/** Vrai quand l'élément est à l'écran : l'animation s'arrête sinon (économie de batterie). */
+function useOnScreen(ref: React.RefObject<Element | null>): boolean {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting ?? true), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return visible;
 }
 
 function useReducedMotion(): boolean {
@@ -149,6 +168,7 @@ export function Constellation({
   iterations,
   trace,
   pairs,
+  variant = "page",
 }: {
   messages: AgentMessageRow[];
   heartbeatAt: string | null;
@@ -156,9 +176,14 @@ export function Constellation({
   iterations: number | null;
   trace: Trace;
   pairs: string[];
+  /** « wall » : grand écran, la constellation remplit toute la hauteur disponible. */
+  variant?: "page" | "wall";
 }) {
   const reduce = useReducedMotion();
-  const now = useClock(!reduce);
+  const root = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(root);
+  const now = useClock(!reduce && onScreen);
+  const wall = variant === "wall";
   const [selected, setSelected] = useState<Node | null>(null);
   const [cycleStart, setCycleStart] = useState<number | null>(null);
   const [flashes, setFlashes] = useState<{ agent: string; at: number }[]>([]);
@@ -223,8 +248,8 @@ export function Constellation({
   const toggle = (id: Node) => setSelected((s) => (s === id ? null : id));
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between text-[11px]">
+    <div ref={root} className={wall ? "flex h-full min-h-0 flex-col" : undefined}>
+      <div className={`mb-2 flex items-center justify-between ${wall ? "text-[clamp(11px,1vw,16px)]" : "text-[11px]"}`}>
         <span className={`flex items-center gap-1.5 font-semibold tracking-wider uppercase ${live ? "text-emerald-400" : "text-amber-300"}`}>
           <span className={`h-2 w-2 rounded-full bg-current ${live ? "nx-blink" : ""}`} />
           {live ? "En direct" : "Aperçu"}
@@ -235,7 +260,7 @@ export function Constellation({
         </span>
       </div>
 
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto w-full max-w-lg touch-manipulation select-none" role="img" aria-label="Le cœur NEXUS, ses agents et les sources de prix, en mouvement">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className={`mx-auto touch-manipulation select-none ${wall ? "min-h-0 w-full flex-1" : "w-full max-w-lg"}`} role="img" aria-label="Le cœur NEXUS, ses agents et les sources de prix, en mouvement">
         <defs>
           <radialGradient id="nx-vignette" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#1c1917" stopOpacity="0.9" />
@@ -505,7 +530,7 @@ export function Constellation({
             />
           ))}
         </div>
-        <p key={phase?.start ?? "idle"} className="nx-in min-h-10 text-xs leading-relaxed text-neutral-200">
+        <p key={phase?.start ?? "idle"} className={`nx-in leading-relaxed text-neutral-200 ${wall ? "text-[clamp(12px,0.95vw,18px)]" : "min-h-10 text-xs"}`}>
           {phase
             ? phase.text
             : live
@@ -513,17 +538,18 @@ export function Constellation({
               : "Le moteur est à l'arrêt : ce cycle est une illustration fidèle de la chaîne réelle. Il passera en direct dès que le serveur tournera."}
         </p>
         {detail ? (
-          <p key={`d-${phase?.start}`} className="nx-in mono mt-2 rounded-lg bg-black/40 p-2 text-[11px] leading-relaxed whitespace-pre-line text-emerald-200">
+          <p key={`d-${phase?.start}`} className={`nx-in mono mt-2 rounded-lg bg-black/40 p-2 leading-relaxed whitespace-pre-line text-emerald-200 ${wall ? "max-h-[13vh] overflow-hidden text-[clamp(10px,0.78vw,15px)]" : "text-[11px]"}`}>
             {detail}
           </p>
         ) : null}
         {live && !phase && hasTrace ? (
-          <p className="mono mt-2 rounded-lg bg-black/40 p-2 text-[11px] leading-relaxed whitespace-pre-line text-neutral-300">
+          <p className={`mono mt-2 rounded-lg bg-black/40 p-2 leading-relaxed whitespace-pre-line text-neutral-300 ${wall ? "max-h-[13vh] overflow-hidden text-[clamp(10px,0.78vw,15px)]" : "text-[11px]"}`}>
             {["Dernier cycle réel :", phaseDetail("market", trace, pairs), phaseDetail("portfolio", trace, pairs)].filter(Boolean).join("\n")}
           </p>
         ) : null}
       </div>
 
+      {wall ? null : (
       <div className="mt-2 min-h-20 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
         {info && selected ? (
           <div className="nx-in">
@@ -544,6 +570,7 @@ export function Constellation({
           </p>
         )}
       </div>
+      )}
     </div>
   );
 }

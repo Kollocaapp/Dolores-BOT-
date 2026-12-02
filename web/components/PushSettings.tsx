@@ -42,13 +42,13 @@ export function PushSettings() {
       title="Notifications"
       aside={state === "subscribed" ? <Badge tone="ok">Activées</Badge> : <Badge>Désactivées</Badge>}
     >
-      {state ? <p className="text-sm">{MESSAGES[state]}</p> : <p className="text-sm text-zinc-500">Vérification…</p>}
-      {problem ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{problem}</p> : null}
+      {state ? <p className="text-sm">{MESSAGES[state]}</p> : <p className="text-sm text-neutral-500">Vérification…</p>}
+      {problem ? <p className="mt-2 text-sm text-red-400">{problem}</p> : null}
       {state === "ready" || state === "subscribed" ? (
         <button
           onClick={() => void toggle()}
           disabled={busy}
-          className="mt-3 rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          className="mt-3 rounded-lg border border-white/15 px-3 py-1.5 text-sm text-neutral-200 hover:bg-white/10 disabled:opacity-50"
         >
           {busy ? "…" : state === "subscribed" ? "Désactiver sur cet appareil" : "Activer sur cet appareil"}
         </button>

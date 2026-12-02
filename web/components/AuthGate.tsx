@@ -5,15 +5,15 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 
 const input =
-  "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-300";
+  "mt-1 w-full rounded-xl border border-white/12 bg-black/40 px-3 py-2.5 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-emerald-300/60 focus:ring-2 focus:ring-emerald-300/15";
 const button =
-  "w-full rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
+  "w-full rounded-xl bg-emerald-400 px-3 py-2.5 text-sm font-semibold text-black transition hover:bg-emerald-300 disabled:opacity-50";
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <p className="text-xs font-semibold tracking-widest text-zinc-500">NEXUS · SIMULATION</p>
+      <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.06] to-white/[0.02] p-7 shadow-2xl shadow-black/50 backdrop-blur">
+        <p className="text-xs font-semibold tracking-[0.3em] text-emerald-300">NEXUS · SIMULATION</p>
         <h1 className="mt-1 mb-5 text-lg font-semibold">{title}</h1>
         {children}
       </div>
@@ -22,7 +22,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Problem({ message }: { message: string | null }) {
-  return message ? <p className="mb-3 text-sm text-red-600 dark:text-red-400">{message}</p> : null;
+  return message ? <p className="mb-3 text-sm text-red-400">{message}</p> : null;
 }
 
 function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -129,7 +129,7 @@ function Enroll() {
 
   return (
     <Panel title="Activer la 2FA (obligatoire)">
-      <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="mb-4 text-sm text-neutral-400">
         Scanne ce QR code avec une application d&apos;authentification (Aegis, Google Authenticator,
         1Password…), puis saisis le code affiché.
       </p>
@@ -138,7 +138,7 @@ function Enroll() {
         <form onSubmit={submit}>
           {/* eslint-disable-next-line @next/next/no-img-element -- image SVG fournie par Supabase */}
           <img src={factor.qr} alt="QR code d'activation de la 2FA" className="mx-auto mb-3 h-44 w-44 rounded bg-white p-2" />
-          <p className="mb-4 break-all text-center text-xs text-zinc-500">
+          <p className="mb-4 break-all text-center text-xs text-neutral-500">
             Clé manuelle : <code>{factor.secret}</code>
           </p>
           <CodeField value={code} onChange={setCode} />
@@ -147,9 +147,9 @@ function Enroll() {
           </button>
         </form>
       ) : (
-        !problem && <p className="text-sm text-zinc-500">Préparation…</p>
+        !problem && <p className="text-sm text-neutral-500">Préparation…</p>
       )}
-      <button className="mt-4 w-full text-sm text-zinc-500 underline" onClick={() => void signOut()}>
+      <button className="mt-4 w-full text-sm text-neutral-500 underline" onClick={() => void signOut()}>
         Se déconnecter
       </button>
     </Panel>
@@ -181,7 +181,7 @@ function Challenge({ factorId }: { factorId: string }) {
           {busy ? "Vérification…" : "Valider"}
         </button>
       </form>
-      <button className="mt-4 w-full text-sm text-zinc-500 underline" onClick={() => void signOut()}>
+      <button className="mt-4 w-full text-sm text-neutral-500 underline" onClick={() => void signOut()}>
         Se déconnecter
       </button>
     </Panel>

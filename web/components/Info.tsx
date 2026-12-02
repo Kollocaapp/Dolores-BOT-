@@ -16,7 +16,7 @@ export function Info({ term, text }: { term?: GlossaryKey; text?: string }) {
         aria-controls={id}
         aria-label="Explication"
         onClick={() => setOpen((v) => !v)}
-        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-neutral-500/50 text-[10px] leading-none text-neutral-400 hover:border-emerald-400 hover:text-emerald-300"
+        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-neutral-500/50 text-[0.625rem] leading-none text-neutral-400 hover:border-emerald-400 hover:text-emerald-300"
       >
         i
       </button>

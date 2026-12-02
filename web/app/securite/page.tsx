@@ -36,7 +36,7 @@ export default function SecurityPage() {
             <Stat label="Portefeuille" value={data.profile?.portfolio_id ?? "aucun"} />
           </div>
           {data.profile?.role === "readonly" ? (
-            <p className="mt-3 text-xs text-zinc-500">Lecture seule : un administrateur peut t&apos;attribuer un rôle et un portefeuille.</p>
+            <p className="mt-3 text-xs text-neutral-500">Lecture seule : un administrateur peut t&apos;attribuer un rôle et un portefeuille.</p>
           ) : null}
         </Card>
 

@@ -7,7 +7,7 @@ import { TICKER_PRODUCTS, TICKER_URL, changePct, parseTick, reconnectDelayMs, su
 import { formatPrice } from "@/lib/views";
 import { signedPct } from "@/lib/lab";
 
-type Link = "connexion" | "direct" | "coupé";
+export type Link = "connexion" | "direct" | "coupé";
 
 /** Cours Coinbase en direct, reçus par le navigateur. Affichage seul, indépendant du robot. */
 export function useLiveTicker(): { ticks: Record<string, LiveTick>; link: Link } {
@@ -50,8 +50,8 @@ export function useLiveTicker(): { ticks: Record<string, LiveTick>; link: Link }
   return { ticks, link };
 }
 
-export function LiveTicker() {
-  const { ticks, link } = useLiveTicker();
+/** Cartes de cours (présentation seule) : le flux est ouvert par le parent, une seule fois. */
+export function TickerCards({ ticks, link, note = true }: { ticks: Record<string, LiveTick>; link: Link; note?: boolean }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       {TICKER_PRODUCTS.map((product) => {
@@ -75,10 +75,17 @@ export function LiveTicker() {
           </div>
         );
       })}
-      <p className="col-span-2 text-[11px] text-neutral-500">
-        Cours réels de Coinbase reçus en direct par ton navigateur
-        <Info term="live_price" />. Les ordres du robot restent fictifs.
-      </p>
+      {note ? (
+        <p className="col-span-2 text-[0.6875rem] text-neutral-500">
+          Cours réels de Coinbase reçus en direct par ton navigateur
+          <Info term="live_price" />. Les ordres du robot restent fictifs.
+        </p>
+      ) : null}
     </div>
   );
+}
+
+export function LiveTicker() {
+  const { ticks, link } = useLiveTicker();
+  return <TickerCards ticks={ticks} link={link} />;
 }

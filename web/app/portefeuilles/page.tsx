@@ -66,7 +66,7 @@ export default function PortfoliosPage() {
                 )}
               </div>
 
-              <h3 className="mb-2 text-xs font-medium text-zinc-500">Positions ouvertes</h3>
+              <h3 className="mb-2 text-xs font-medium text-neutral-500">Positions ouvertes</h3>
               {open.length === 0 ? (
                 <Empty>Aucune position ouverte.</Empty>
               ) : (
@@ -80,15 +80,15 @@ export default function PortfoliosPage() {
                         <Td>{formatPrice(o.stopPrice)} €</Td>
                         <Td>{o.price == null ? "—" : `${formatPrice(o.price)} €`}</Td>
                         <Td>{formatEuro(o.value)}</Td>
-                        <Td className={o.unrealized != null && o.unrealized < 0 ? "text-red-600 dark:text-red-400" : ""}>{formatEuro(o.unrealized)}</Td>
+                        <Td className={o.unrealized != null && o.unrealized < 0 ? "text-red-400" : ""}>{formatEuro(o.unrealized)}</Td>
                       </tr>
                     ))}
                   </Table>
-                  <p className="mt-2 text-xs text-zinc-500">Latent : valeur au dernier cours moins le montant engagé, avant frais de sortie.</p>
+                  <p className="mt-2 text-xs text-neutral-500">Latent : valeur au dernier cours moins le montant engagé, avant frais de sortie.</p>
                 </>
               )}
 
-              <h3 className="mt-6 mb-2 text-xs font-medium text-zinc-500">Positions fermées</h3>
+              <h3 className="mt-6 mb-2 text-xs font-medium text-neutral-500">Positions fermées</h3>
               {closed.length === 0 ? (
                 <Empty>Aucune position fermée.</Empty>
               ) : (
@@ -101,7 +101,7 @@ export default function PortfoliosPage() {
                       <Td>{formatPrice(c.entry_price)} €</Td>
                       <Td>{c.exit_price == null ? "—" : `${formatPrice(c.exit_price)} €`}</Td>
                       <Td>{c.exit_reason ? ORDER_LABELS.exit[c.exit_reason] : "—"}</Td>
-                      <Td className={c.pnl != null && c.pnl < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}>
+                      <Td className={c.pnl != null && c.pnl < 0 ? "text-red-400" : "text-emerald-400"}>
                         {formatEuro(c.pnl)}
                       </Td>
                     </tr>
