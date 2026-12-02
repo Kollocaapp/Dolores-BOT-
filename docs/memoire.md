@@ -1,6 +1,6 @@
 # Mémoire du projet NEXUS (point de reprise)
 
-Dernière mise à jour : 2 décembre 2026, 00 h 30 UTC. Le dépôt est public : aucune donnée personnelle, aucun secret ici.
+Dernière mise à jour : 2 décembre 2026. Le dépôt est public : aucune donnée personnelle, aucun secret ici.
 
 ## En une phrase
 NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fonds fictifs, prix réels). Il tourne en continu sur un serveur, écrit son état dans Supabase, et un panel web (PWA) le suit en direct.
@@ -8,7 +8,7 @@ NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fon
 ## État au 2 décembre 2026
 - **Phases 0 à 9 livrées** et en ligne. Phase 10 (IA locale) différée. **Phase 11 (validation) en cours**, ramenée à **2 semaines** sur décision d'Andreas (consignée dans `docs/phases/phase-labo.md`, PR #20).
 - **Moteur** : Droplet DigitalOcean « NEXUSBOT » (Ubuntu 24.04, 1 Go, environ 6 $/mois, Amsterdam). Déployé sur `main` @ `247ce34`, en marche depuis le 1er décembre 2026 à 11 h 31 UTC (début du compteur de validation ; point d'étape vers le 15 décembre). Redémarre seul après un plantage, jamais après une pause ou un arrêt voulu.
-- **Panel** : https://nexus-panel-kolloca.vercel.app (Vercel, 2FA obligatoire, un seul compte administrateur partagé). Pastille « En direct » quand le moteur vit.
+- **Panel** : https://nexus-panel-kolloca.vercel.app (constellation redessinée le 2 décembre : pictogrammes, cadran, comètes) (Vercel, 2FA obligatoire, un seul compte administrateur partagé). Pastille « En direct » quand le moteur vit.
 - **Base** : Supabase « NEXUS-BOT », RLS sur toutes les tables, 11 migrations appliquées (dernière : `20261209090000_lab_statistiques`).
 - **Portefeuille** : un seul portefeuille fictif commun, `utilisateur-1` (1 000 €).
 - **Ordres** : aucun depuis le démarrage. Normal : le robot n'achète que sur un **croisement des moyennes 20/50 heures** ; le dernier croisement (BTC, 9 h UTC le 1er décembre) a eu lieu avant son démarrage, et il n'achète jamais rétroactivement. Rythme attendu : environ 2 achats par paire et par semaine, avec de fortes variations ; il peut y avoir des semaines sans ordre.
@@ -48,4 +48,4 @@ NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fon
 ## Règles à garder en tête
 - Simulation uniquement. Aucune clé de trading. Le laboratoire ne décide jamais.
 - Migrations jamais modifiées une fois appliquées. Commits et documentation en français.
-- Ne jamais coller de clé privée ou de mot de passe dans le chat. Ne pas fusionner sans accord d'Andreas. Andreas économise les tokens.
+- Ne jamais coller de clé privée ou de mot de passe dans le chat. **Autorisation permanente d'Andreas (2 décembre 2026) : fusionner et déployer sans redemander**, une fois la CI verte, et le dire après coup. Restent soumis à son accord : toute action irréversible ou sur un compte externe (suppression de données, changement de visibilité du dépôt, paiement), et tout changement des décisions du robot pendant la validation. Andreas économise les tokens.
