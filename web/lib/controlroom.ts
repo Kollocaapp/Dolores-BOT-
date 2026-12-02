@@ -160,3 +160,20 @@ export function headline(input: {
     tone: "ok",
   };
 }
+
+/** Moyenne mobile simple ; null tant qu'il n'y a pas assez de valeurs. */
+export function sma(values: number[], n: number): (number | null)[] {
+  let sum = 0;
+  return values.map((v, i) => {
+    sum += v;
+    if (i >= n) sum -= values[i - n] ?? 0;
+    return i >= n - 1 ? sum / n : null;
+  });
+}
+
+/** Variation en % entre la première et la dernière valeur. */
+export function changePct(values: number[]): number | null {
+  const first = values[0];
+  const last = values[values.length - 1];
+  return first == null || last == null || first === 0 ? null : ((last - first) / first) * 100;
+}

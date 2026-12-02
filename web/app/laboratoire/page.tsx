@@ -21,6 +21,9 @@ import {
 import { useData } from "@/lib/useData";
 import { formatAge, formatUtc } from "@/lib/views";
 
+// Nombres au format français (virgule décimale).
+const fr = (v: number, d: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
 const REGIME_LABELS = { hausse: "Marché en hausse", baisse: "Marché en baisse", plat: "Marché plat" } as const;
 
 const PAIRS = ["BTC/EUR", "ETH/EUR"];
@@ -145,7 +148,7 @@ export default function LabPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] text-neutral-500 uppercase">Score</p>
-                      <p className="mono text-lg font-semibold text-emerald-200">{r.score == null ? "—" : r.score.toFixed(2)}</p>
+                      <p className="mono text-lg font-semibold text-emerald-200">{r.score == null ? "—" : fr(r.score, 2)}</p>
                     </div>
                   </div>
 
@@ -182,12 +185,12 @@ export default function LabPage() {
                       <Info term="forward" />
                     </span>
                     <span>
-                      Baisse max : <span className="mono">{r.drawdown_pct == null ? "—" : `${r.drawdown_pct.toFixed(1)} %`}</span>
+                      Baisse max : <span className="mono">{r.drawdown_pct == null ? "—" : `${fr(r.drawdown_pct, 1)} %`}</span>
                       <Info term="drawdown" />
                     </span>
                     <span>
-                      {r.trades} trades · frais {r.fees.toFixed(2)} €
-                      {r.trades > 0 ? ` (${(r.fees / r.trades).toFixed(2)} € par trade)` : ""}
+                      {r.trades} trades · frais {fr(r.fees, 2)} €
+                      {r.trades > 0 ? ` (${fr(r.fees / r.trades, 2)} € par trade)` : ""}
                     </span>
                     <span>
                       <Badge tone={sig.tone}>{sig.label}</Badge>
