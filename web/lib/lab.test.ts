@@ -36,6 +36,9 @@ const row = (over: Partial<LabResult>): LabResult => ({
   win_rate_pct: 50,
   score: 0,
   curve: [],
+  random_beaten_pct: null,
+  cost_stress_pct: null,
+  regimes: [],
   ...over,
 });
 
@@ -146,5 +149,15 @@ describe("cours en direct", () => {
     expect(JSON.parse(subscribeMessage())).toMatchObject({ type: "subscribe", channels: ["ticker"] });
     expect(reconnectDelayMs(0)).toBe(1000);
     expect(reconnectDelayMs(99)).toBe(30_000);
+  });
+});
+
+describe("solidité face au hasard", () => {
+  it("seuil de 90 % et absence de mesure", async () => {
+    const { significanceLabel } = await import("./lab");
+    expect(significanceLabel(95).tone).toBe("ok");
+    expect(significanceLabel(70).tone).toBe("warn");
+    expect(significanceLabel(10).tone).toBe("alert");
+    expect(significanceLabel(null).label).toBe("Non mesuré");
   });
 });

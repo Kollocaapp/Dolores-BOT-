@@ -14,6 +14,9 @@ from nexus_engine.backtest.strategies import (
     MacdCrossover,
     RsiReversion,
     SmaCrossover,
+    TrendFilteredSma,
+    VolatilitySized,
+    VolatilityStop,
 )
 
 CHAMPION_ID = "sma_20_50"  # la stratégie qui pilote réellement les portefeuilles fictifs
@@ -159,6 +162,44 @@ VARIANTS: tuple[Variant, ...] = (
         ),
         build=lambda closes: BollingerReversion(closes, period=20, width=2),
         warmup=22,
+    ),
+    # Gestion du risque appliquée au champion (2 décembre 2026, figées avant lecture des
+    # résultats). Mêmes signaux 20/50 ; seuls le filtre, la taille ou le stop changent.
+    Variant(
+        id="sma_20_50_tendance",
+        label="20/50 + filtre de tendance",
+        family="sma",
+        params={"fast": 20, "slow": 50, "trend": 200},
+        explanation=(
+            "Le champion, mais il n'achète que si le prix est au-dessus de sa moyenne de "
+            "200 heures : il évite d'acheter dans un marché qui baisse."
+        ),
+        build=lambda closes: TrendFilteredSma(closes, fast=20, slow=50, trend=200),
+        warmup=202,
+    ),
+    Variant(
+        id="sma_20_50_taille_vol",
+        label="20/50 + taille selon la volatilité",
+        family="sma",
+        params={"fast": 20, "slow": 50, "max_fraction": "0.20"},
+        explanation=(
+            "Le champion, mais il engage moins que 20 % du capital quand le marché est agité "
+            "(jamais plus) : moins de pertes dans les périodes violentes."
+        ),
+        build=lambda closes: VolatilitySized(SmaCrossover(closes, fast=20, slow=50), closes),
+        warmup=74,
+    ),
+    Variant(
+        id="sma_20_50_stop_vol",
+        label="20/50 + stop selon la volatilité",
+        family="sma",
+        params={"fast": 20, "slow": 50, "stop": "3 x variation moyenne, 2 à 10 %"},
+        explanation=(
+            "Le champion, mais le stop-loss s'écarte quand le marché est agité et se resserre "
+            "quand il est calme, au lieu d'être fixe à 5 %."
+        ),
+        build=lambda closes: VolatilityStop(SmaCrossover(closes, fast=20, slow=50), closes),
+        warmup=52,
     ),
     Variant(
         id="rsi_14_30_70",

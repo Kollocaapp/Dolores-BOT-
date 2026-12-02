@@ -63,3 +63,27 @@ Deux variantes ajoutées : moyennes 3/12 heures et cassure 12/6 heures (le labor
 - Migration `20261208090000_lab_familles.sql` (familles macd et bollinger). À appliquer avant le déploiement du moteur.
 
 Le robot et ses décisions ne changent pas.
+
+## Solidité des mesures et gestion du risque (2 décembre 2026)
+**Mesure statistique**
+- Chaque méthode est comparée à **100** stratégies au hasard (au même rythme d'achats que le champion) sur la période jamais vue. La part des tirages battus est affichée ; **sous 90 %, le résultat peut s'expliquer par la chance**. La règle de promotion exige désormais d'en battre au moins 90 % (au lieu de la seule médiane).
+- **Frais doublés** : même test avec frais et glissement doublés, pour repérer les méthodes qui ne tiennent que grâce à des frais bas.
+- **Types de marché** : chaque tranche de 30 jours est classée en hausse (plus de 5 %), baisse (moins de 5 %) ou plat ; le résultat de la méthode est affiché pour chacune.
+- Migration `20261209090000_lab_statistiques.sql` (colonnes `random_beaten_pct`, `cost_stress_pct`, `regimes`).
+
+**Gestion du risque, dans le laboratoire uniquement** (le robot ne change pas pendant la validation)
+- 20/50 + filtre de tendance (achat seulement au-dessus de la moyenne 200 h).
+- 20/50 + taille selon la volatilité (au plus 20 % du capital, réduite quand le marché est agité).
+- 20/50 + stop selon la volatilité (3 fois la variation horaire moyenne, entre 2 et 10 %).
+Figées avant toute lecture de leurs résultats. Le laboratoire compte 23 méthodes et 2 références.
+
+**Premier résultat, avec une réserve** (base locale, données réelles, 2 décembre) : sur BTC, le filtre de tendance perd nettement moins que le champion sur la période jamais vue (-0,69 % contre -2,65 % par 30 jours) et bat 96 % des tirages au hasard. Mais il perd quand même, et il achète beaucoup moins dans un marché qui baisse : une partie de l'avantage vient de là, car le hasard est tiré au rythme du champion. Ce n'est pas une preuve qu'il gagnerait dans un marché en hausse ; seul l'essai en avant le dira.
+
+**Robustesse du serveur**
+- Workflow « Santé du serveur » toutes les 6 heures : disque, mémoire, état du conteneur ; e-mail de GitHub en cas de problème. Lecture seule.
+- Procédure du test de reprise (plantage et redémarrage) dans `docs/serveur.md`.
+
+**Non fait, volontairement**
+- Écart acheteur-vendeur réel (carnet d'ordres) : il faudrait collecter ces données en direct pendant plusieurs semaines avant de pouvoir les utiliser ; le test « frais doublés » couvre ce risque en attendant.
+- Nouvelles sources de prix : trois sont déjà croisées (Coinbase, Kraken, CoinGecko).
+- Nouvelles paires et apprentissage automatique : après la validation, comme décidé.

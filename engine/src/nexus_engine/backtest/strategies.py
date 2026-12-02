@@ -7,7 +7,7 @@ import random
 from collections.abc import Sequence
 from decimal import Decimal
 
-from nexus_engine.backtest.simulation import BUY, DECIMAL_CONTEXT, HOLD, SELL
+from nexus_engine.backtest.simulation import BUY, DECIMAL_CONTEXT, HOLD, SELL, Strategy
 
 
 class SmaCrossover:
@@ -222,4 +222,100 @@ def _ema(values: Sequence[Decimal], period: int) -> list[Decimal]:
         alpha = Decimal(2) / (period + 1)
         for value in values:
             out.append(value if not out else out[-1] + alpha * (value - out[-1]))
+    return out
+
+
+class TrendFilteredSma:
+    """Croisement 20/50 filtré par la tendance de fond : un achat n'est pris que si le prix est
+    au-dessus de sa moyenne longue (`trend` heures). Évite d'acheter dans un marché qui baisse."""
+
+    name = "sma_trend_filter"
+
+    def __init__(
+        self, closes: Sequence[Decimal], fast: int = 20, slow: int = 50, trend: int = 200
+    ) -> None:
+        if not slow < trend:
+            raise ValueError("il faut slow < trend")
+        self.closes = list(closes)
+        self.base = SmaCrossover(closes, fast=fast, slow=slow)
+        self.trend = _sma(closes, trend)
+
+    def signal(self, index: int, in_position: bool) -> str:
+        decision = self.base.signal(index, in_position)
+        if decision == BUY:
+            trend = self.trend[index]
+            if trend is None or self.closes[index] <= trend:
+                return HOLD
+        return decision
+
+
+class VolatilitySized:
+    """Même signal que la stratégie de base, mais la taille de position diminue quand le marché
+    est agité : 20 % du capital au plus, réduit selon la volatilité récente (jamais augmenté)."""
+
+    def __init__(
+        self,
+        base: Strategy,
+        closes: Sequence[Decimal],
+        fraction: Decimal = Decimal("0.20"),
+        target: Decimal = Decimal("0.006"),
+        window: int = 72,
+        floor: Decimal = Decimal("0.05"),
+    ) -> None:
+        self.base, self.fraction, self.target, self.floor = base, fraction, target, floor
+        self.name = f"{base.name}_vol"
+        self.vol = _volatility(closes, window)
+
+    def signal(self, index: int, in_position: bool) -> str:
+        return self.base.signal(index, in_position)
+
+    def position_fraction(self, index: int) -> Decimal:
+        vol = self.vol[index]
+        if vol is None or vol == 0:
+            return self.fraction
+        with decimal.localcontext(DECIMAL_CONTEXT):
+            return max(self.floor, self.fraction * min(Decimal("1"), self.target / vol))
+
+
+class VolatilityStop:
+    """Même signal que la stratégie de base, mais le stop-loss s'adapte à l'agitation du marché :
+    `mult` fois la variation horaire moyenne récente, borné entre 2 % et 10 % (approximation de
+    l'ATR à partir des clôtures)."""
+
+    def __init__(
+        self,
+        base: Strategy,
+        closes: Sequence[Decimal],
+        mult: int = 3,
+        window: int = 14,
+        low: Decimal = Decimal("0.02"),
+        high: Decimal = Decimal("0.10"),
+    ) -> None:
+        self.base, self.low, self.high = base, low, high
+        self.name = f"{base.name}_stop"
+        self.range: list[Decimal | None] = [None] * len(closes)
+        with decimal.localcontext(DECIMAL_CONTEXT):
+            for i in range(window, len(closes)):
+                moves = [abs(closes[j] / closes[j - 1] - 1) for j in range(i - window + 1, i + 1)]
+                self.range[i] = mult * sum(moves, Decimal("0")) / window
+
+    def signal(self, index: int, in_position: bool) -> str:
+        return self.base.signal(index, in_position)
+
+    def stop_pct(self, index: int) -> Decimal:
+        value = self.range[index]
+        if value is None:
+            return Decimal("0.05")
+        return min(self.high, max(self.low, value))
+
+
+def _volatility(values: Sequence[Decimal], window: int) -> list[Decimal | None]:
+    """Écart-type des variations horaires sur `window` heures."""
+    out: list[Decimal | None] = [None] * len(values)
+    with decimal.localcontext(DECIMAL_CONTEXT):
+        for i in range(window, len(values)):
+            moves = [values[j] / values[j - 1] - 1 for j in range(i - window + 1, i + 1)]
+            mean = sum(moves, Decimal("0")) / window
+            variance = sum(((m - mean) ** 2 for m in moves), Decimal("0")) / window
+            out[i] = variance.sqrt()
     return out

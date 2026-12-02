@@ -1,0 +1,79 @@
+name: Santé du serveur
+
+# Toutes les 6 heures : se connecte au serveur (même clé que le déploiement, lecture seule) et
+# vérifie le disque, la mémoire et le conteneur du moteur. Au-delà des seuils, le job échoue :
+# GitHub envoie alors un e-mail. Rien n'est modifié sur le serveur.
+#
+# Désactivé tant que la variable de dépôt NEXUS_SERVER_ACTIVE ne vaut pas « true ».
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Vérifier disque, mémoire et moteur
+    if: vars.NEXUS_SERVER_ACTIVE == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HOST: ${{ secrets.NEXUS_DEPLOY_HOST }}
+      HOST_KEY: ${{ secrets.NEXUS_DEPLOY_HOST_KEY }}
+      SSH_KEY: ${{ secrets.NEXUS_DEPLOY_SSH_KEY }}
+      DISK_MAX_PCT: "85"
+      MEM_MAX_PCT: "90"
+    steps:
+      - name: Préparer la connexion SSH
+        run: |
+          for name in HOST HOST_KEY SSH_KEY; do
+            [ -n "${!name}" ] || { echo "Secret manquant : $name (voir docs/serveur.md)." >&2; exit 1; }
+          done
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > ~/.ssh/known_hosts
+          printf 'Host target\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n' "$HOST" > ~/.ssh/config
+
+      - name: Mesurer
+        run: |
+          ssh target 'bash -s' > /tmp/sante.txt <<'SCRIPT'
+          set -u
+          echo "disk=$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')"
+          echo "mem=$(free -m | awk '/^Mem:/ {printf "%d", ($3/$2)*100}')"
+          id="$(docker ps -aq --filter name=engine 2>/dev/null | head -1)"
+          state=absent; restarts=0
+          if [ -n "$id" ]; then
+            state="$(docker inspect -f '{{.State.Status}}' "$id" 2>/dev/null | head -1)"
+            restarts="$(docker inspect -f '{{.RestartCount}}' "$id" 2>/dev/null | head -1)"
+          fi
+          echo "engine=${state:-absent}"
+          echo "restarts=${restarts:-0}"
+          echo "uptime=$(cut -d. -f1 /proc/uptime)"
+          SCRIPT
+          cat /tmp/sante.txt
+
+      - name: Comparer aux seuils
+        run: |
+          . /tmp/sante.txt
+          problems=""
+          [ "${disk:-100}" -lt "$DISK_MAX_PCT" ] || problems="$problems disque plein à ${disk} % ;"
+          [ "${mem:-100}" -lt "$MEM_MAX_PCT" ] || problems="$problems mémoire utilisée à ${mem} % ;"
+          [ "${engine:-absent}" = "running" ] || problems="$problems moteur dans l'état « ${engine} » ;"
+          {
+            echo "### Santé du serveur"
+            echo "- Disque : ${disk} % (seuil ${DISK_MAX_PCT} %)"
+            echo "- Mémoire : ${mem} % (seuil ${MEM_MAX_PCT} %)"
+            echo "- Moteur : ${engine}, ${restarts} redémarrage(s) automatique(s)"
+            echo "- Serveur allumé depuis $(( uptime / 3600 )) h"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$problems" ]; then
+            echo "Problème détecté :$problems" | tee -a "$GITHUB_STEP_SUMMARY" >&2
+            exit 1
+          fi
+          echo "Tout va bien."

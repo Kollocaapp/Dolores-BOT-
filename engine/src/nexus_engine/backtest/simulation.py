@@ -99,7 +99,13 @@ class _Book:
         self.trades: list[Trade] = []
         self.fees = Decimal("0")
 
-    def buy(self, when: datetime, market_price: Decimal, fraction: Decimal) -> None:
+    def buy(
+        self,
+        when: datetime,
+        market_price: Decimal,
+        fraction: Decimal,
+        stop_pct: Decimal | None = None,
+    ) -> None:
         price = market_price * (1 + self.params.slippage_rate)
         cost = self.cash * fraction
         fee = cost * self.params.fee_rate
@@ -112,7 +118,7 @@ class _Book:
             quantity=quantity,
             cost=cost,
             entry_fee=fee,
-            stop_price=price * (1 - self.params.stop_loss_pct),
+            stop_price=price * (1 - (stop_pct or self.params.stop_loss_pct)),
         )
 
     def sell(self, when: datetime, market_price: Decimal, reason: str) -> None:
@@ -167,11 +173,18 @@ def simulate(
         curve: list[Decimal] = []
         in_position = 0
         pending: str | None = None
+        signal_index = 0
+        # Une stratégie peut fixer sa taille de position et son stop (laboratoire uniquement) ;
+        # sinon les paramètres communs s'appliquent.
+        sizing = getattr(strategy, "position_fraction", None)
+        stopping = getattr(strategy, "stop_pct", None)
 
         for index, candle in enumerate(candles):
             # 1. Ordre décidé à la clôture précédente, exécuté à l'ouverture de celle-ci.
             if pending == BUY and book.position is None:
-                book.buy(candle.open_time, candle.open, params.position_fraction)
+                fraction = sizing(signal_index) if sizing else params.position_fraction
+                stop = stopping(signal_index) if stopping else None
+                book.buy(candle.open_time, candle.open, fraction, stop)
             elif pending == SELL and book.position is not None:
                 book.sell(candle.open_time, candle.open, "signal")
             pending = None
@@ -192,6 +205,7 @@ def simulate(
             )
             if decision == BUY and book.position is None:
                 pending = BUY
+                signal_index = index
             elif decision == SELL and book.position is not None:
                 pending = SELL
 
