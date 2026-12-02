@@ -31,8 +31,9 @@ describe("écart entre les moyennes", () => {
   it("moyenne courte au-dessus : explique pourquoi il n'achète pas", () => {
     const s = crossoverState({ fast_sma: "101", slow_sma: "100" });
     expect(s.side).toBe("above");
-    expect(s.headline).toBe("Tendance haussière installée");
-    expect(s.detail).toMatch(/croisement d'achat est passé/);
+    expect(s.headline).toBe("Tendance haussière");
+    expect(s.detail).toMatch(/le robot achète, ou garde sa position/);
+    expect(s.tone).toBe("ok");
   });
 
   it("données absentes : aucune valeur inventée", () => {

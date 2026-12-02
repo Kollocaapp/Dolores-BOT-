@@ -238,6 +238,11 @@ class NexusCore:
 
         # 4. Signaux → propositions → Risk Agent → enregistrement.
         pending = self.store.load_pending_orders(portfolio_id)
+        # Dernière sortie par stop-loss, par paire : on ne rachète pas dans la même tendance.
+        last_stop: dict[str, datetime] = {}
+        for p in self.store.load_positions(portfolio_id):
+            if p.exit_reason == "stop_loss" and p.closed_at is not None:
+                last_stop[p.pair] = max(p.closed_at, last_stop.get(p.pair, p.closed_at))
         for pair in self.pairs:
             signal = signals[pair]
             if signal.signal == HOLD:
@@ -249,6 +254,10 @@ class NexusCore:
             ) or self.sell.propose(portfolio_id, signal, holds_pair, sides)
             if proposal is None or self.store.order_exists(proposal.order_key):
                 continue  # rien à proposer, ou déjà examiné pour cette heure
+            if proposal.side == BUY:
+                stopped = last_stop.get(pair)
+                if stopped is not None and (signal.since is None or stopped >= signal.since):
+                    continue  # stop-loss dans cette tendance : attendre une nouvelle tendance
             if proposal.side == BUY and not self._trading_allowed():
                 report.deferred += 1  # moteur en pause ou arrêté : aucun nouvel achat
                 continue
