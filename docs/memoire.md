@@ -1,54 +1,48 @@
 # Mémoire du projet NEXUS (point de reprise)
 
-Dernière mise à jour : 1er décembre 2026.
+Dernière mise à jour : 2 décembre 2026, 00 h UTC. Le dépôt est public : aucune donnée personnelle, aucun secret ici.
 
-## État
-- Phases 0 à 9 livrées et fusionnées. Phase 10 (IA locale) différée. Phase 11 (validation sur 3 mois) attend un moteur qui tourne.
-- Ajout hors phases : refonte du panel « salle de contrôle » + **Laboratoire d'entraînement** (voir `docs/phases/phase-labo.md`). Migration `20261207090000_lab.sql`.
-- Panel en ligne sur Vercel, base Supabase `NEXUS-BOT` (RLS partout, 2FA imposée par la base). Aucun secret dans le dépôt.
+## En une phrase
+NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fonds fictifs, prix réels). Il tourne en continu sur un serveur, écrit son état dans Supabase, et un panel web (PWA) le suit en direct.
 
-## Décisions du 1er décembre 2026
-- Un seul compte partagé (admin, 2FA active) ; l'autre compte est supprimé.
-- Un seul portefeuille fictif commun : `utilisateur-1` (le portefeuille 2 et ses données sont supprimés, configuration par défaut mise à jour).
-- Panel : constellation animée en direct (agents en orbite, Marché qui va chercher les prix chez Coinbase, Kraken et CoinGecko, paquets de données dans l'ordre réel de la chaîne). Sans moteur actif, l'animation est marquée « Aperçu ».
+## État au 2 décembre 2026
+- **Phases 0 à 9 livrées** et en ligne. Phase 10 (IA locale) différée. **Phase 11 (validation) en cours**, ramenée à **2 semaines** sur décision d'Andreas (consignée dans `docs/phases/phase-labo.md`, PR #20).
+- **Moteur** : Droplet DigitalOcean « NEXUSBOT » (Ubuntu 24.04, 1 Go, environ 6 $/mois, Amsterdam). Déployé sur `main` @ `5672c7b`, en marche depuis le 1er décembre 2026 à 11 h 31 UTC (début du compteur de validation ; point d'étape vers le 15 décembre). Redémarre seul après un plantage, jamais après une pause ou un arrêt voulu.
+- **Panel** : https://nexus-panel-kolloca.vercel.app (Vercel, 2FA obligatoire, un seul compte administrateur partagé). Pastille « En direct » quand le moteur vit.
+- **Base** : Supabase « NEXUS-BOT », RLS sur toutes les tables, 10 migrations appliquées (dernière : `20261208090000_lab_familles`).
+- **Portefeuille** : un seul portefeuille fictif commun, `utilisateur-1` (1 000 €).
+- **Ordres** : aucun depuis le démarrage. Normal : le robot n'achète que sur un **croisement des moyennes 20/50 heures** ; le dernier croisement (BTC, 9 h UTC le 1er décembre) a eu lieu avant son démarrage, et il n'achète jamais rétroactivement. Rythme attendu : environ 2 achats par paire et par semaine, avec de fortes variations ; il peut y avoir des semaines sans ordre.
 
-- Animations 100 % branchées sur le moteur : messages « scan » et « cycle » écrits à chaque cycle (voir `docs/phases/phase-labo.md`). Journaux : rapport des achats gagnants/perdants et des pauses. Arrêt d'urgence : maintenir 1,2 s pour confirmer.
-- Palette : fond noir, gris neutres, vert en accent.
+## Ce que fait le robot
+- Cycle d'une minute : prix de Coinbase, Kraken et CoinGecko (donnée de plus de 60 s refusée), signal sur les heures terminées, proposition (Achat/Vente), contrôle du Risque, exécution par le Portefeuille à l'ouverture de l'heure suivante, frais 0,6 % et glissement 0,1 % (environ 1,4 % par aller-retour), stop-loss 5 %, position 20 % du capital.
+- Garde-fous : pause si perte journalière de 5 %, prix incohérents, données périmées ou erreurs répétées ; arrêt d'urgence depuis le panel (maintien 1,2 s). Aucun ordre hors chaîne Risque → Portefeuille.
+- À chaque cycle il écrit une trace (`scan`, `cycle`) qui anime le panel avec les vraies valeurs ; traces purgées après 3 jours.
+- **Bilan quotidien** après 7 h UTC pour la veille (ordres, gagnants et perdants, résultat, valeur, marché, pauses), avec notification ; le lundi, comparaison avec « acheter et garder ».
+- **Alerte** si une source de prix est muette pendant 5 cycles (sans pause du moteur).
 
-## État au 1er décembre 2026, 12 h UTC (dernière mise à jour)
-- Serveur : Droplet DigitalOcean « NEXUSBOT » (Ubuntu 24.04, 1 Go, 6 $/mois, Amsterdam 3). Moteur déployé sur `main` @ 282fb23, en marche, signal de vie confirmé, état `running`.
-- Secrets GitHub en place : NEXUS_DEPLOY_HOST, NEXUS_DEPLOY_HOST_KEY, NEXUS_DEPLOY_SSH_KEY. Variable NEXUS_SERVER_ACTIVE=true. Clé privée de déploiement effacée du serveur.
-- Dépôt rendu public par Andreas (nécessaire au téléchargement de setup.sh). Aucun secret dans le dépôt (gitleaks vert).
-- Panel en direct : https://nexus-panel-kolloca.vercel.app (pastille « En direct »).
-- Compte unique partagé (admin, 2FA) ; un seul portefeuille fictif (utilisateur-1).
-- Laboratoire : 14 méthodes (7 variantes figées ajoutées, PR #19). Premier cycle de la nouvelle version attendu à 12 h UTC.
-- Validation (phase 11) ramenée à **2 semaines** sur décision d'Andreas (PR #20), consignée dans docs/phases/phase-labo.md ; cahier et rapport moteur à jour.
-- Aucun ordre encore : le robot n'achète que sur croisement des moyennes 20/50 (pas de croisement à 10 h UTC).
-- Prochaine étape : vérifier le laboratoire après le cycle de 12 h, puis lire `nexus-engine report` après 2 semaines de fonctionnement continu (noter la date de début).
+## Laboratoire (n'agit jamais sur le robot)
+- 20 méthodes + 2 références (acheter et garder, hasard), recalculées chaque heure sur 180 jours : apprentissage, période jamais vue (3 tranches de 30 jours), essai en avant depuis le 1er décembre. Verdict publié seulement quand il change.
+- Méthodes : moyennes (5/20, 10/30, 20/50 = champion, 24/72, 50/150, 10/50, 12/26, 30/90, 3/12), cassures (12/6, 24/12, 48/24, 72/24, 120/48 heures), Turtle 20 et 55 jours, RSI (14 et 7), MACD 12/26/9, Bollinger 20/2.
+- Une méthode n'est candidate à une promotion que si elle bat le champion sur chaque tranche, bat le hasard et tient 14 jours en essai en avant. **La décision reste humaine.**
+- Réserve honnête : plusieurs méthodes ont été ajoutées après une première lecture des résultats ; seul l'essai en avant compte. Sur la période jamais vue, presque toutes perdent (le marché a baissé), comme acheter et garder.
 
-## Améliorations du 1er décembre 2026 (soir)
-- Bilan quotidien (7 h UTC), verdict du labo non répété, alerte de source muette (5 cycles), 4 méthodes publiées de plus (Turtle, MACD, Bollinger), frais par trade affichés.
-- Migration 20261208090000_lab_familles à appliquer (workflow Supabase) AVANT le déploiement du moteur.
-- Le robot n'a passé aucun ordre depuis son démarrage (11 h 31 UTC) : normal, aucun croisement depuis. Le croisement de 9 h (BTC) a eu lieu avant son démarrage.
+## Décisions d'Andreas à retenir
+- Pas de bot « à la seconde », pas de 50 ou 60 cryptos, pas d'agents ajoutés pour « faire plus de transactions » : plus d'ordres = plus de frais et plus de hasard, et cela fausserait le test en cours. Toute nouvelle paire ou méthode passe d'abord par le laboratoire, figée avant lecture des résultats.
+- Validation à 2 semaines (point d'étape, pas une preuve de rentabilité : peu d'ordres).
+- Oracle Cloud écarté (risque de suspension pour inactivité) ; DigitalOcean choisi (Hetzner demandait une pièce d'identité).
+- Dépôt rendu public pour pouvoir télécharger `setup.sh` depuis le serveur ; il peut être repassé en privé (Settings → Danger Zone), `setup.sh` ne serait alors plus téléchargeable.
 
-## Points de vigilance
-- Ne jamais coller de clé privée ou de mot de passe dans le chat ; les captures montrant la clé ont été effacées.
-- Dépôt public : Andreas peut le repasser en privé (Settings → Danger Zone). setup.sh n'est alors plus téléchargeable depuis le serveur.
-- Oracle Cloud écarté : risque de suspension pour inactivité.
-- Les variantes ajoutées le 1er décembre ont été choisies après une première lecture des résultats : seul l'essai en avant compte.
+## Ce qui reste ouvert
+- Notifications push : il faut générer une nouvelle paire de clés sur le serveur (`nexus-engine vapid`), mettre la clé publique dans Vercel (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`) et la clé privée dans la configuration du moteur. Telegram : optionnel, non configuré.
+- Andreas : test réel de la connexion avec 2FA, installation de la PWA sur iPhone et Android.
+- Vers le 15 décembre : lire `nexus-engine report` et décider de la suite (phase 11, éventuelle phase 10).
 
-## À faire demain (2 décembre 2026)
-1. Louer le serveur cloud puis suivre `docs/serveur.md` : `infra/server/setup.sh`, 3 secrets GitHub (`NEXUS_DEPLOY_HOST`, `NEXUS_DEPLOY_HOST_KEY`, `NEXUS_DEPLOY_SSH_KEY`), workflow « Déploiement du moteur », puis variable de dépôt `NEXUS_SERVER_ACTIVE=true`.
-2. Générer une nouvelle paire VAPID sur le serveur (`nexus-engine vapid`), mettre la clé publique dans Vercel (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`), la clé privée dans l'environnement du moteur.
-3. Vérifier le premier cycle du laboratoire (une heure après le démarrage) et la page Laboratoire.
-4. Telegram : optionnel, non configuré.
-
-## À faire par Andreas
-- Test réel de la connexion avec 2FA sur les deux comptes admin.
-- Installer la PWA sur iPhone et Android.
+## Procédures
+- **Mise en ligne d'un changement** : PR → CI verte (4 contrôles) → fusion (accord d'Andreas) → si migration, workflow « Supabase » d'abord → puis workflow « Déploiement du moteur » (le panel se déploie seul sur Vercel).
+- **Serveur** : `docs/serveur.md`. Secrets GitHub en place : `NEXUS_DEPLOY_HOST`, `NEXUS_DEPLOY_HOST_KEY`, `NEXUS_DEPLOY_SSH_KEY` ; variable `NEXUS_SERVER_ACTIVE=true` (active le watchdog et coupe la collecte provisoire). Clé privée de déploiement effacée du serveur.
+- Lancer lint et tests **avant** de pousser (`ruff check . && ruff format --check . && pytest`) : deux PR ont été ouvertes avant que le lint passe.
 
 ## Règles à garder en tête
-- Simulation uniquement. Aucun ordre hors chaîne Risque → Portefeuille.
-- Le laboratoire ne modifie jamais les décisions : promotion = décision humaine.
-- Migrations jamais modifiées une fois appliquées. Commits en français.
-- Ne pas fusionner sans accord d'Andreas ; Andreas économise les tokens.
+- Simulation uniquement. Aucune clé de trading. Le laboratoire ne décide jamais.
+- Migrations jamais modifiées une fois appliquées. Commits et documentation en français.
+- Ne jamais coller de clé privée ou de mot de passe dans le chat. Ne pas fusionner sans accord d'Andreas. Andreas économise les tokens.
