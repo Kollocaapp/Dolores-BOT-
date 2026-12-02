@@ -82,7 +82,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
     <div className="-mx-4 overflow-x-auto px-4">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-xs text-neutral-400 dark:border-zinc-800 dark:text-zinc-400">
+          <tr className="border-b border-white/10 text-xs text-neutral-400">
             {head.map((h) => (
               <th key={h} className="py-2 pr-4 font-medium">
                 {h}
@@ -111,7 +111,7 @@ export function LineChart({ values, label }: { values: number[]; label: string }
       <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full text-emerald-300" role="img" aria-label={label}>
         <polyline points={path} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-xs text-neutral-400 tabular-nums dark:text-zinc-400">
+      <figcaption className="mt-1 flex justify-between text-xs text-neutral-400 tabular-nums">
         <span>Plus bas : {formatPrice(Math.min(...values))} €</span>
         <span>Plus haut : {formatPrice(Math.max(...values))} €</span>
       </figcaption>

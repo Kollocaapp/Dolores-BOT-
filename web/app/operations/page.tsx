@@ -28,13 +28,13 @@ export default function OperationsPage() {
       <div className="space-y-6">
         <Card title="Explications">
           {data.explanations.length === 0 ? <Empty>Aucune décision pour l&apos;instant.</Empty> : null}
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <ul className="divide-y divide-white/5">
             {data.explanations.map((e) => (
               <li key={e.id} className="py-3 text-sm">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <Badge tone={JOURNAL_LABELS[e.kind].tone}>{JOURNAL_LABELS[e.kind].label}</Badge>
-                  {e.portfolio_id ? <span className="text-xs text-zinc-500">{e.portfolio_id}</span> : null}
-                  <span className="text-xs text-zinc-500">{formatUtc(e.occurred_at)}</span>
+                  {e.portfolio_id ? <span className="text-xs text-neutral-500">{e.portfolio_id}</span> : null}
+                  <span className="text-xs text-neutral-500">{formatUtc(e.occurred_at)}</span>
                 </div>
                 <p>{e.message}</p>
               </li>
@@ -60,7 +60,7 @@ export default function OperationsPage() {
                   </Td>
                   <Td>{o.fill_price == null ? "—" : `${formatPrice(o.fill_price)} €`}</Td>
                   <Td>{formatEuro(o.fee)}</Td>
-                  <Td className="min-w-[16rem] text-zinc-600 dark:text-zinc-400">{o.reason}</Td>
+                  <Td className="min-w-[16rem] text-neutral-400">{o.reason}</Td>
                 </tr>
               ))}
             </Table>

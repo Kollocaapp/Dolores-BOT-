@@ -47,7 +47,7 @@ export default function StatusPage() {
               <CommandButton command="resume_engine" label="Relancer le moteur" />
             )}
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-neutral-500">
             En pause ou à l&apos;arrêt : plus aucun achat, mais les ventes et stop-loss continuent. Seul un
             administrateur relance le moteur.
           </p>
@@ -60,7 +60,7 @@ export default function StatusPage() {
             <Stat label="Dernier état" value={data.heartbeat?.last_status ?? "—"} />
             <Stat label="Dernière erreur" value={data.heartbeat?.last_error ?? "aucune"} />
           </div>
-          <p className="mt-3 text-xs text-zinc-500">Sans signal pendant 10 minutes, le moteur est considéré comme arrêté.</p>
+          <p className="mt-3 text-xs text-neutral-500">Sans signal pendant 10 minutes, le moteur est considéré comme arrêté.</p>
         </Card>
 
         <Card title="Fraîcheur des cours (bougies d'une minute)">
@@ -81,19 +81,19 @@ export default function StatusPage() {
               );
             })}
           </Table>
-          <p className="mt-2 text-xs text-zinc-500">Une donnée de plus de 60 secondes n&apos;est jamais utilisée pour une décision.</p>
+          <p className="mt-2 text-xs text-neutral-500">Une donnée de plus de 60 secondes n&apos;est jamais utilisée pour une décision.</p>
         </Card>
 
         <Card title="Alertes">
           {data.alerts.length === 0 ? (
             <Empty>Aucune alerte.</Empty>
           ) : (
-            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <ul className="divide-y divide-white/5">
               {data.alerts.map((a) => (
                 <li key={a.id} className="py-2.5 text-sm">
                   <div className="mb-0.5 flex flex-wrap items-center gap-2">
                     <Badge tone={ALERT_TONES[a.level] ?? "neutral"}>{a.level}</Badge>
-                    <span className="text-xs text-zinc-500">{a.source} · {formatUtc(a.occurred_at)}</span>
+                    <span className="text-xs text-neutral-500">{a.source} · {formatUtc(a.occurred_at)}</span>
                   </div>
                   <p>{a.message}</p>
                 </li>
@@ -117,7 +117,7 @@ export default function StatusPage() {
                       {c.status === "done" ? "Appliquée" : c.status === "pending" ? "En attente" : "Refusée"}
                     </Badge>
                   </Td>
-                  <Td className="text-zinc-600 dark:text-zinc-400">{c.result ?? "—"}</Td>
+                  <Td className="text-neutral-400">{c.result ?? "—"}</Td>
                 </tr>
               ))}
             </Table>
@@ -135,7 +135,7 @@ export default function StatusPage() {
                   <Td>{e.kind}</Td>
                   <Td>{e.source ?? "—"}</Td>
                   <Td>{e.pair ?? "—"}</Td>
-                  <Td className="font-mono text-xs text-zinc-600 dark:text-zinc-400">{JSON.stringify(e.detail)}</Td>
+                  <Td className="font-mono text-xs text-neutral-400">{JSON.stringify(e.detail)}</Td>
                 </tr>
               ))}
             </Table>

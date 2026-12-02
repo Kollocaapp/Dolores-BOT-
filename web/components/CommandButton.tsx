@@ -34,7 +34,7 @@ export function CommandButton({
   const style =
     tone === "danger"
       ? "border-red-300 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-500/10"
-      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+      : "border-white/15 text-neutral-200 hover:bg-white/10";
 
   return (
     <span className="inline-flex flex-col gap-1">
@@ -46,7 +46,7 @@ export function CommandButton({
         {status.busy ? "Envoi…" : label}
       </button>
       {status.message ? (
-        <span className={`text-xs ${status.error ? "text-red-600 dark:text-red-400" : "text-zinc-500"}`}>{status.message}</span>
+        <span className={`text-xs ${status.error ? "text-red-400" : "text-neutral-500"}`}>{status.message}</span>
       ) : null}
     </span>
   );

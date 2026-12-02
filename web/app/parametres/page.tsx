@@ -24,11 +24,11 @@ export default function SettingsPage() {
             <tr key={r.label}>
               <Td>{r.label}</Td>
               <Td className="font-medium">{r.value}</Td>
-              <Td className="text-zinc-500">{formatUtc(r.updatedAt)}</Td>
+              <Td className="text-neutral-500">{formatUtc(r.updatedAt)}</Td>
             </tr>
           ))}
         </Table>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-neutral-500">
           Lecture seule pour l&apos;instant : les paramètres se modifient dans la configuration du moteur. La
           modification depuis le panel arrivera avec les commandes du moteur (phase 6).
         </p>
