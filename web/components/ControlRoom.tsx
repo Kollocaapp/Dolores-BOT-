@@ -6,7 +6,6 @@ import { AgentDesk } from "@/components/AgentDesk";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { Clock } from "@/components/Clock";
 import { AreaChart } from "@/components/EquityChart";
-import { Gauge } from "@/components/Gauge";
 import { Info } from "@/components/Info";
 import { useLiveTicker } from "@/components/LiveTicker";
 import { PairChart } from "@/components/PairChart";
@@ -57,16 +56,6 @@ function Panel({ title, info, aside, children, className = "" }: { title: string
       </div>
       {children}
     </section>
-  );
-}
-
-function Stat({ label, value, tone = "neutral", children }: { label: string; value: React.ReactNode; tone?: Tone; children?: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="truncate text-[0.68rem] text-neutral-500">{label}</p>
-      <p className={`mono truncate text-[0.95rem] font-semibold ${TEXT[tone]}`}>{value}</p>
-      {children}
-    </div>
   );
 }
 
@@ -133,37 +122,42 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   const portfolioCurve = portfolio ? data.history.filter((h) => h.portfolio_id === portfolio.id).map((h) => h.equity) : [];
 
   // ---------------------------------------------------------------------------------------------
+  const since24 = now.getTime() - 24 * 3600 * 1000;
+  const curve24 = portfolio ? data.history.filter((h) => h.portfolio_id === portfolio.id && new Date(h.at).getTime() >= since24) : [];
+  const change24 = curve24.length > 1 && equity != null ? equity - (curve24[0]?.equity ?? equity) : null;
+
   const header = (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/10 bg-gradient-to-r from-white/[0.05] via-white/[0.02] to-emerald-400/[0.05] px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/10 bg-gradient-to-r from-emerald-400/[0.06] via-white/[0.02] to-white/[0.04] px-4 py-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[engineTone]} ${engineTone === "ok" ? "nx-blink" : ""}`} />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-neutral-800 to-black">
+          <span className={`h-3 w-3 rounded-full ${DOT[engineTone]} ${engineTone === "ok" ? "nx-blink" : ""}`} />
+        </span>
         <div className="min-w-0">
-          <p className={`text-sm font-semibold ${TEXT[engineTone]}`}>{engineLabel}</p>
-          <p className="mono truncate text-[0.7rem] text-neutral-500">
-            contrôle dans {formatDuration(nextHour)}
+          <p className="text-lg leading-tight font-bold tracking-tight text-white">
+            NEXUS <span className="text-emerald-400">Agent Desk</span>
+          </p>
+          <p className="mono truncate text-[0.68rem] text-neutral-500">
+            <span className={TEXT[engineTone]}>{engineLabel}</span> · contrôle dans {formatDuration(nextHour)} · perte du jour {(loss?.lossPct ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 })}/{limit} %
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-3 sm:gap-5">
+      <div className="flex items-center gap-3 sm:gap-4">
         {wall ? null : (
-          <span className="hidden md:inline">
+          <span className="hidden lg:inline">
             <Clock />
           </span>
         )}
+        <span className={`mono rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap ${change24 == null || change24 === 0 ? "bg-white/5 text-neutral-300" : change24 > 0 ? "bg-emerald-400/15 text-emerald-300" : "bg-red-400/15 text-red-300"}`}>
+          {change24 == null ? formatPct(summary?.pnlPct ?? null) : `${change24 >= 0 ? "+" : ""}${formatEuro(change24)}`}
+        </span>
         <div className="text-right">
-          <p className="text-[0.65rem] tracking-widest text-neutral-500 uppercase">
-            Valeur fictive
-            <Info term="equity" />
-          </p>
-          <p className="mono text-2xl font-semibold text-white">
+          <p className="text-[0.6rem] tracking-[0.2em] text-neutral-500 uppercase">Solde fictif</p>
+          <p className="mono text-2xl leading-tight font-bold text-white sm:text-3xl">
             <AnimatedNumber value={equity} format={formatEuro} />
           </p>
         </div>
-        <span className={`mono rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${summary?.pnl == null || summary.pnl === 0 ? "bg-white/5 text-neutral-300" : summary.pnl > 0 ? "bg-emerald-400/12 text-emerald-300" : "bg-red-400/12 text-red-300"}`}>
-          {formatPct(summary?.pnlPct ?? null)}
-        </span>
         {wall ? null : (
-          <Link href="/ecran" className="hidden rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs text-white hover:bg-white/10 sm:inline">
+          <Link href="/ecran" className="hidden rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs text-white hover:bg-white/10 xl:inline">
             Grand écran ⤢
           </Link>
         )}
@@ -171,20 +165,14 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
     </div>
   );
 
-  const stats = (
-    <div className={`grid gap-x-4 gap-y-3 rounded-2xl border border-white/10 bg-white/[0.025] px-4 py-3 ${wall ? "grid-cols-3" : "grid-cols-3 md:grid-cols-6"}`}>
-      <Stat label="Aujourd'hui" tone={signTone(loss?.todayPct)} value={loss?.todayPct == null ? "—" : formatPct(loss.todayPct)} />
-      <Stat label="Résultat" tone={signTone(summary?.pnl)} value={summary?.pnl == null ? "—" : `${summary.pnl > 0 ? "+" : ""}${formatEuro(summary.pnl)}`} />
-      <Stat label="Disponible" value={formatEuro(summary?.cash ?? null)} />
-      <Stat label="Positions" value={`${expo.count}${expo.count ? ` · ${formatEuro(expo.value)}` : ""}`} tone={expo.count ? signTone(expo.unrealized) : "neutral"} />
-      <Stat label="Ordres en attente" value={String(pending.length)} tone={pending.length ? "warn" : "neutral"} />
-      <Stat label="Perte du jour" tone={loss?.tone ?? "neutral"} value={`${(loss?.lossPct ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} / ${limit} %`}>
-        <div className="mt-1">
-          <Gauge value={loss?.used ?? 0} tone={loss?.tone ?? "neutral"} label="Part de la limite de perte journalière utilisée" marks={[0.6]} />
-        </div>
-      </Stat>
+  /** Titre de section, façon « 10 AGENTS · 1 GROK · LIVE SIGNALS ». */
+  const label = (left: React.ReactNode, right: React.ReactNode) => (
+    <div className="flex items-center justify-between px-1 text-[0.62rem] font-semibold tracking-[0.18em] text-neutral-500 uppercase">
+      <span>{left}</span>
+      <span className="tracking-normal normal-case">{right}</span>
     </div>
   );
+  const sourcesOk = ["coinbase", "kraken", "coingecko"].filter((id) => sourceState(data.trace.scan, PAIRS[0] ?? "", id).ok).length;
 
   const desk = (
     <AgentDesk
@@ -198,10 +186,10 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
     />
   );
 
-  const pairs = PAIRS.map((pair) => <PairChart key={pair} pair={pair} closes={data.hourly[pair] ?? []} price={priceOf(pair)} cycle={cyclePairs[pair]} />);
+  const pairs = PAIRS.map((pair) => <PairChart key={pair} pair={pair} candles={data.hourlyCandles[pair] ?? []} price={priceOf(pair)} cycle={cyclePairs[pair]} />);
 
   const positions = (
-    <Panel title="Positions ouvertes" info={<Info text="Achats simulés en cours, valorisés au dernier cours. Le stop-loss vend automatiquement si le prix chute jusqu'à lui." />} aside={<span className="mono text-[0.68rem] text-neutral-500">{expo.count}</span>}>
+    <Panel title="Positions ouvertes" info={<Info text="Achats simulés en cours, valorisés au dernier cours. Le stop-loss vend automatiquement si le prix chute jusqu'à lui." />} aside={<span className="mono text-[0.68rem] text-neutral-500">{expo.count}/{PAIRS.length}</span>}>
       {data.positions.length === 0 ? (
         <Quiet>Aucune · tout en liquide</Quiet>
       ) : (
@@ -244,12 +232,25 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   );
 
   const balance = (
-    <Panel title="Valeur" info={<Info text="Évolution de la valeur du portefeuille fictif : argent disponible plus positions au dernier cours." />} aside={<span className={`mono text-[0.75rem] ${TEXT[signTone(summary?.pnl)]}`}>{summary?.pnl == null ? "—" : `${summary.pnl >= 0 ? "+" : ""}${formatEuro(summary.pnl)}`}</span>}>
-      <p className="mono text-2xl font-semibold text-white">{formatEuro(equity)}</p>
+    <Panel title="Solde · 24 h" info={<Info text="Évolution de la valeur du portefeuille fictif : argent disponible plus positions au dernier cours." />} aside={<span className="mono text-[0.68rem] text-neutral-500">départ {portfolio ? formatEuro(portfolio.initial_capital) : "—"}</span>}>
+      <p className={`mono text-2xl font-bold ${TEXT[signTone(change24)]}`}>
+        {change24 == null ? "—" : `${change24 >= 0 ? "+" : ""}${formatEuro(change24)}`}
+        <span className="ml-2 text-[0.7rem] font-normal text-neutral-500">sur 24 h</span>
+      </p>
       <div className="mt-2 min-h-0 flex-1">
-        <AreaChart series={[{ name: "Valeur", values: portfolioCurve }]} label="Courbe de la valeur du portefeuille fictif" height={wall ? 120 : 110} colors={[signTone(summary?.pnl) === "alert" ? "#fb7185" : "#34d399"]} />
+        <AreaChart series={[{ name: "Solde", values: (curve24.length > 1 ? curve24 : data.history.filter((h) => h.portfolio_id === portfolio?.id)).map((h) => h.equity) }]} label="Courbe du solde fictif sur 24 heures" height={wall ? 120 : 110} colors={[signTone(change24) === "alert" ? "#fb7185" : "#34d399"]} />
       </div>
-      <p className="mt-1 text-[0.68rem] text-neutral-500">départ {portfolio ? formatEuro(portfolio.initial_capital) : "—"} · fonds fictifs</p>
+      <div className="mono mt-1 grid grid-cols-3 gap-2 text-[0.65rem] text-neutral-500">
+        <span>
+          résultat <span className={TEXT[signTone(summary?.pnl)]}>{formatPct(summary?.pnlPct ?? null)}</span>
+        </span>
+        <span className="text-center">
+          liquide <span className="text-neutral-300">{formatEuro(summary?.cash ?? null)}</span>
+        </span>
+        <span className="text-right">
+          ordres <span className="text-neutral-300">{pending.length}</span>
+        </span>
+      </div>
     </Panel>
   );
 
@@ -319,17 +320,16 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   // ===================== grand écran ============================================================
   if (wall) {
     return (
-      <div className="grid h-full min-h-0 grid-cols-1 gap-[clamp(8px,0.9vw,18px)] landscape:lg:grid-cols-12 landscape:lg:grid-rows-[auto_minmax(0,1fr)_auto]">
-        <div className="landscape:lg:col-span-12">{header}</div>
-        <section className="flex min-h-[45vh] flex-col rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-[clamp(8px,1vw,20px)] landscape:lg:col-span-8 landscape:lg:min-h-0">{desk}</section>
-        <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-[clamp(8px,0.9vw,18px)] landscape:lg:col-span-4">
-          {stats}
-          {feedPanel}
-        </div>
-        <div className="grid grid-cols-2 gap-[clamp(8px,0.9vw,18px)] landscape:lg:col-span-12 landscape:lg:grid-cols-4">
+      <div className="grid h-full min-h-0 grid-cols-1 gap-[clamp(6px,0.7vw,14px)] landscape:lg:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto]">
+        {header}
+        {label(<>8 agents · 1 cœur<span className="hidden sm:inline"> · signaux en direct</span></>, <span className={sourcesOk === 3 ? "text-emerald-400" : "text-amber-300"}>{sourcesOk}/3 sources</span>)}
+        <section className="flex min-h-[45vh] flex-col rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-[clamp(6px,0.8vw,16px)] landscape:lg:min-h-0">{desk}</section>
+        {label(`Graphiques · ${PAIRS.length} cryptos · 1 h`, "en surveillance")}
+        <div className="grid grid-cols-2 gap-[clamp(6px,0.7vw,14px)] landscape:lg:grid-cols-5">
           {pairs}
-          {balance}
           {positions}
+          {balance}
+          {feedPanel}
         </div>
       </div>
     );
@@ -339,8 +339,9 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   return (
     <div className="space-y-3">
       {header}
-      {stats}
+      {label(<>8 agents · 1 cœur<span className="hidden sm:inline"> · signaux en direct</span></>, <span className={sourcesOk === 3 ? "text-emerald-400" : "text-amber-300"}>{sourcesOk}/3 sources</span>)}
       <section className="rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-2 sm:p-4">{desk}</section>
+      {label(`Graphiques · ${PAIRS.length} cryptos · 1 h`, "en surveillance")}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {pairs}
         {lab}
@@ -353,4 +354,5 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
       </div>
     </div>
   );
+
 }

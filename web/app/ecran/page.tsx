@@ -44,12 +44,9 @@ export default function WallPage() {
   return (
     <div className="flex h-dvh flex-col gap-[clamp(6px,0.8vw,16px)] p-[clamp(8px,1vw,22px)]">
       <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="text-[clamp(14px,1.4vw,26px)] font-semibold tracking-[0.3em] text-emerald-300">NEXUS</span>
-          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[clamp(9px,0.8vw,14px)] font-semibold text-amber-300">SIMULATION</span>
-        </div>
+        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[clamp(9px,0.8vw,14px)] font-semibold text-amber-300">SIMULATION · fonds fictifs</span>
         <div className="flex items-center gap-4">
-          <Clock big />
+          <Clock />
           <button onClick={() => void toggleFullscreen()} className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[clamp(10px,0.85vw,15px)] text-white hover:bg-white/10">
             {full ? "Quitter le plein écran" : "Plein écran"}
           </button>

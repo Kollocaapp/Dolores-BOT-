@@ -77,7 +77,7 @@ export async function fetchCandles(pair: string, intervalS: number, limit: numbe
   const list = await rows<Candle>(
     supabase()
       .from("candles")
-      .select("source, pair, interval_s, open_time, close")
+      .select("source, pair, interval_s, open_time, open, high, low, close")
       .eq("source", source)
       .eq("pair", pair)
       .eq("interval_s", intervalS)
