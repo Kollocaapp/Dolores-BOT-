@@ -218,20 +218,25 @@ export function AgentDesk({
   const spin = reduce ? 0 : ((now / 30000) % 1) * 360;
   const curves = Object.fromEntries(CARDS.map((c) => [c, curve(L, L.boxes[c])])) as Record<Card, [Pt, Pt, Pt, Pt]>;
 
-  // Paquets : de la carte vers le cœur, ou du cœur vers la carte.
-  const packets = (running ? packetsAt(elapsed) : []).flatMap((pk) => {
-    const fromCard = NODE_TO_CARD[pk.from];
-    const toCard = NODE_TO_CARD[pk.to];
-    if (fromCard && toCard) {
-      // carte → carte (marché ↔ sources, achat → risque…) : on passe par le cœur
-      const t = pk.progress;
-      return [{ key: pk.key, color: pk.color, at: t < 0.5 ? bezier(curves[fromCard], t * 2) : bezier(curves[toCard], 1 - (t - 0.5) * 2) }];
-    }
-    if (fromCard) return [{ key: pk.key, color: pk.color, at: bezier(curves[fromCard], pk.progress) }];
-    if (toCard) return [{ key: pk.key, color: pk.color, at: bezier(curves[toCard], 1 - pk.progress) }];
-    return [];
-  });
+  // Paquets : de la carte vers le cœur, ou du cœur vers la carte ; carte → carte en passant par le cœur.
+  const packetAt = (from: Node, to: Node, t: number): Pt | null => {
+    const fromCard = NODE_TO_CARD[from];
+    const toCard = NODE_TO_CARD[to];
+    if (fromCard && toCard) return t < 0.5 ? bezier(curves[fromCard], t * 2) : bezier(curves[toCard], 1 - (t - 0.5) * 2);
+    if (fromCard) return bezier(curves[fromCard], t);
+    if (toCard) return bezier(curves[toCard], 1 - t);
+    return null;
+  };
+  const TRAIL = [0, 0.025, 0.05, 0.08, 0.11, 0.15];
+  const packets = (running ? packetsAt(elapsed) : []).map((pk) => ({
+    key: pk.key,
+    color: pk.color,
+    points: TRAIL.map((lag) => packetAt(pk.from, pk.to, Math.max(0, pk.progress - lag))).filter((p): p is Pt => p != null),
+  }));
 
+  // Couleur du cœur : celle de l'agent qui travaille, sinon blanc.
+  const hubColor = phase ? (COLORS[phase.agent] ?? "#f5f5f4") : "#f5f5f4";
+  const t = reduce ? 0 : now / 1000;
   const statusWord = phase ? `${(AGENTS[phase.agent]?.label ?? "Cœur").toUpperCase()} · ${STEP_WORDS[phase.agent] ?? ""}` : live ? "EN ATTENTE DU PROCHAIN CYCLE" : "APERÇU · MOTEUR À L'ARRÊT";
   const wall = variant === "wall";
 
@@ -239,19 +244,39 @@ export function AgentDesk({
     <div ref={root} className={wall ? "flex h-full min-h-0 flex-col" : undefined}>
       <svg
         viewBox={`0 0 ${L.W} ${L.H}`}
-        className={`w-full touch-manipulation select-none ${wall ? "min-h-0 flex-1" : ""}`}
+        className={`dk w-full touch-manipulation select-none ${wall ? "min-h-0 flex-1" : ""}`}
         role="img"
         aria-label="Bureau des agents : chaque agent, ce qu'il fait, et les données qui circulent vers le cœur"
       >
         <defs>
           <radialGradient id="dk-hub" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#f5f5f4" stopOpacity={live ? 0.35 : 0.18} />
-            <stop offset="100%" stopColor="#f5f5f4" stopOpacity="0" />
+            <stop offset="0%" stopColor={hubColor} stopOpacity={live ? 0.4 : 0.2} />
+            <stop offset="60%" stopColor={hubColor} stopOpacity="0.06" />
+            <stop offset="100%" stopColor={hubColor} stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="dk-disc" cx="40%" cy="35%" r="70%">
-            <stop offset="0%" stopColor="#292524" />
-            <stop offset="100%" stopColor="#0c0a09" />
+          <radialGradient id="dk-disc" cx="40%" cy="32%" r="75%">
+            <stop offset="0%" stopColor="#2b2826" />
+            <stop offset="100%" stopColor="#0a0908" />
           </radialGradient>
+          <radialGradient id="dk-vignette" cx="50%" cy="45%" r="60%">
+            <stop offset="0%" stopColor="#1c1917" stopOpacity="0.7" />
+            <stop offset="100%" stopColor="#000" stopOpacity="0" />
+          </radialGradient>
+          {CARDS.map((c) => (
+            <linearGradient key={`cg-${c}`} id={`dk-card-${c}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={COLORS[c]} stopOpacity="0.1" />
+              <stop offset="55%" stopColor="#100e0d" stopOpacity="1" />
+            </linearGradient>
+          ))}
+          {CARDS.map((c) => {
+            const [a0, , , a3] = curves[c];
+            return (
+              <linearGradient key={`lg-${c}`} id={`dk-line-${c}`} gradientUnits="userSpaceOnUse" x1={a0.x} y1={a0.y} x2={a3.x} y2={a3.y}>
+                <stop offset="0%" stopColor={COLORS[c]} stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#f5f5f4" stopOpacity="0.15" />
+              </linearGradient>
+            );
+          })}
           <filter id="dk-glow" x="-60%" y="-60%" width="220%" height="220%">
             <feGaussianBlur stdDeviation="3" result="b" />
             <feMerge>
@@ -259,49 +284,77 @@ export function AgentDesk({
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <filter id="dk-soft" x="-100%" y="-100%" width="300%" height="300%">
+            <feGaussianBlur stdDeviation="2.2" />
+          </filter>
           <pattern id="dk-dots" width="22" height="22" patternUnits="userSpaceOnUse">
             <circle cx="1" cy="1" r="0.8" fill="#e7e5e4" opacity="0.07" />
           </pattern>
         </defs>
 
         <rect width={L.W} height={L.H} fill="url(#dk-dots)" />
+        <ellipse cx={L.hub.x} cy={L.hub.y} rx={L.W * 0.45} ry={L.H * 0.55} fill="url(#dk-vignette)" />
 
-        {/* liaisons carte → cœur */}
-        {CARDS.map((c) => {
+        {/* liaisons carte → cœur : dégradé, lumière qui circule quand l'agent travaille */}
+        {CARDS.map((c, i) => {
           const on = glowing.has(c);
+          const d = path(curves[c]);
           return (
-            <path
-              key={`l-${c}`}
-              d={path(curves[c])}
-              fill="none"
-              stroke={COLORS[c]}
-              strokeOpacity={on ? 0.85 : 0.18}
-              strokeWidth={on ? 1.8 : 1}
-              className={live || running ? "nx-flow" : undefined}
-            />
+            <g key={`l-${c}`}>
+              <path d={d} fill="none" stroke={`url(#dk-line-${c})`} strokeOpacity={on ? 0.9 : 0.28} strokeWidth={on ? 1.6 : 1} />
+              {live || running ? (
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={COLORS[c]}
+                  strokeOpacity={on ? 0.95 : 0.35}
+                  strokeWidth={on ? 2.4 : 1.4}
+                  strokeLinecap="round"
+                  strokeDasharray={on ? "26 240" : "6 300"}
+                  strokeDashoffset={-((t * (on ? 220 : 40) + i * 47) % 306)}
+                  filter={on ? "url(#dk-glow)" : undefined}
+                />
+              ) : null}
+            </g>
           );
         })}
 
-        {/* cœur */}
-        <circle cx={L.hub.x} cy={L.hub.y} r={L.r + 26} fill="url(#dk-hub)" className="nx-breathe" />
-        {running && elapsed < 1500 ? (
-          <circle cx={L.hub.x} cy={L.hub.y} r={L.r + (elapsed / 1500) * 90} fill="none" stroke="#f5f5f4" strokeOpacity={0.7 * (1 - elapsed / 1500)} strokeWidth="1.5" />
+        {/* cœur : halo à la couleur de l'agent actif, cadran, anneaux et particules en orbite */}
+        <circle cx={L.hub.x} cy={L.hub.y} r={L.r + 34} fill="url(#dk-hub)" className="nx-breathe" />
+        {running && elapsed < 1600 ? (
+          <circle cx={L.hub.x} cy={L.hub.y} r={L.r + (elapsed / 1600) * 110} fill="none" stroke={hubColor} strokeOpacity={0.75 * (1 - elapsed / 1600)} strokeWidth="1.6" />
         ) : null}
+        <g transform={`rotate(${spin * 0.5} ${L.hub.x} ${L.hub.y})`} stroke="#f5f5f4">
+          {Array.from({ length: 60 }, (_, k) => {
+            const a = (k * Math.PI) / 30;
+            const long = k % 5 === 0;
+            const r1 = L.r + 10;
+            const r2 = L.r + (long ? 16 : 13);
+            return <line key={k} x1={L.hub.x + r1 * Math.cos(a)} y1={L.hub.y + r1 * Math.sin(a)} x2={L.hub.x + r2 * Math.cos(a)} y2={L.hub.y + r2 * Math.sin(a)} strokeOpacity={long ? 0.35 : 0.14} />;
+          })}
+        </g>
         <g transform={`rotate(${spin} ${L.hub.x} ${L.hub.y})`}>
-          <circle cx={L.hub.x} cy={L.hub.y} r={L.r} fill="none" stroke="#f5f5f4" strokeOpacity="0.3" strokeDasharray="1.5 4.5" />
-          <path d={`M ${L.hub.x + L.r} ${L.hub.y} A ${L.r} ${L.r} 0 0 1 ${L.hub.x} ${L.hub.y + L.r}`} fill="none" stroke="#f5f5f4" strokeOpacity="0.8" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx={L.hub.x} cy={L.hub.y} r={L.r} fill="none" stroke="#f5f5f4" strokeOpacity="0.22" strokeDasharray="1.5 4.5" />
+          <path d={`M ${L.hub.x + L.r} ${L.hub.y} A ${L.r} ${L.r} 0 0 1 ${L.hub.x} ${L.hub.y + L.r}`} fill="none" stroke={hubColor} strokeOpacity="0.9" strokeWidth="2" strokeLinecap="round" />
         </g>
         <g transform={`rotate(${-spin * 1.6} ${L.hub.x} ${L.hub.y})`}>
-          <path d={`M ${L.hub.x - L.r + 9} ${L.hub.y} A ${L.r - 9} ${L.r - 9} 0 0 1 ${L.hub.x} ${L.hub.y - L.r + 9}`} fill="none" stroke={live ? "#34d399" : "#fbbf24"} strokeWidth="1.8" strokeLinecap="round" />
+          <path d={`M ${L.hub.x - L.r + 9} ${L.hub.y} A ${L.r - 9} ${L.r - 9} 0 0 1 ${L.hub.x} ${L.hub.y - L.r + 9}`} fill="none" stroke={live ? "#34d399" : "#fbbf24"} strokeWidth="2" strokeLinecap="round" />
         </g>
-        <circle cx={L.hub.x} cy={L.hub.y} r={L.r - 18} fill="url(#dk-disc)" stroke="#f5f5f4" strokeOpacity={hubGlow ? 0.95 : 0.5} strokeWidth={hubGlow ? 2 : 1.2} filter={hubGlow ? "url(#dk-glow)" : undefined} />
+        {!reduce
+          ? [0, 1, 2].map((k) => {
+              const r = L.r + 6 + k * 9;
+              const a = t * (0.9 - k * 0.25) * (k % 2 ? -1 : 1) + k * 2.1;
+              return <circle key={`o-${k}`} cx={L.hub.x + r * Math.cos(a)} cy={L.hub.y + r * Math.sin(a)} r={k === 0 ? 2.2 : 1.6} fill={k === 0 ? hubColor : "#f5f5f4"} opacity={0.85 - k * 0.2} />;
+            })
+          : null}
+        <circle cx={L.hub.x} cy={L.hub.y} r={L.r - 18} fill="url(#dk-disc)" stroke={hubColor} strokeOpacity={hubGlow ? 1 : 0.5} strokeWidth={hubGlow ? 2.2 : 1.2} filter={hubGlow ? "url(#dk-glow)" : undefined} />
         <text x={L.hub.x} y={L.hub.y + 1} textAnchor="middle" fontSize={L.r * 0.22} fontWeight="700" letterSpacing="2.4" fill="#fafaf9">
           NEXUS
         </text>
         <text x={L.hub.x} y={L.hub.y + L.r * 0.26} textAnchor="middle" fontSize={L.r * 0.13} fill={live ? "#6ee7b7" : "#fcd34d"} letterSpacing="1">
           {live ? "● DIRECT" : "● APERÇU"}
         </text>
-        <text x={L.hub.x} y={L.statusY} textAnchor="middle" fontSize={L.text.line} fontWeight="600" letterSpacing="1.2" fill={phase ? (COLORS[phase.agent] ?? "#f5f5f4") : "#78716c"} className="mono">
+        <text key={statusWord} x={L.hub.x} y={L.statusY} textAnchor="middle" fontSize={L.text.line} fontWeight="600" letterSpacing="1.2" fill={phase ? hubColor : "#78716c"} className="mono nx-in">
           {statusWord}
         </text>
         {iterations != null ? (
@@ -320,9 +373,11 @@ export function AgentDesk({
           const alarm = line.tone === "alert";
           const g = GLYPHS[c];
           const icon = b.h * 0.56;
+          const perimeter = 2 * (b.w + b.h);
           return (
             <g
               key={c}
+              className="dk-card"
               role="button"
               tabIndex={0}
               aria-label={`${TITLES[c]} : ${line.text}`}
@@ -333,19 +388,36 @@ export function AgentDesk({
               }}
             >
               {flashAge < 1 ? <rect x={b.x - 3} y={b.y - 3} width={b.w + 6} height={b.h + 6} rx={15} fill="none" stroke={color} strokeOpacity={1 - flashAge} strokeWidth="2" /> : null}
+              {on ? <rect x={b.x - 2} y={b.y - 2} width={b.w + 4} height={b.h + 4} rx={14} fill={color} opacity={0.1} filter="url(#dk-soft)" /> : null}
               <rect
+                className="dk-bg"
                 x={b.x}
                 y={b.y}
                 width={b.w}
                 height={b.h}
                 rx={12}
-                fill="#100e0d"
+                fill={`url(#dk-card-${c})`}
                 stroke={alarm ? "#f87171" : color}
-                strokeOpacity={on || selected === c ? 0.9 : 0.22}
-                strokeWidth={on ? 1.6 : 1}
-                filter={on ? "url(#dk-glow)" : undefined}
+                strokeOpacity={on || selected === c ? 0.95 : 0.22}
+                strokeWidth={on ? 1.4 : 1}
               />
-              <rect x={b.x + 10} y={b.y + (b.h - icon) / 2} width={icon} height={icon} rx={9} fill={color} fillOpacity={on ? 0.24 : 0.12} />
+              {on && !reduce ? (
+                <rect
+                  x={b.x}
+                  y={b.y}
+                  width={b.w}
+                  height={b.h}
+                  rx={12}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeDasharray={`${perimeter * 0.18} ${perimeter * 0.82}`}
+                  strokeDashoffset={-((t * 260) % perimeter)}
+                  filter="url(#dk-glow)"
+                />
+              ) : null}
+              <rect x={b.x + 10} y={b.y + (b.h - icon) / 2} width={icon} height={icon} rx={9} fill={color} fillOpacity={on ? 0.26 : 0.12} />
               <g transform={`translate(${b.x + 10 + icon / 2} ${b.y + b.h / 2}) scale(${icon / 12})`}>
                 <path d={g.d} fill={g.fill ? color : "none"} stroke={color} strokeWidth={1.25 * (12 / icon) * 1.4} strokeLinecap="round" strokeLinejoin="round" />
               </g>
@@ -353,21 +425,28 @@ export function AgentDesk({
                 {TITLES[c].toUpperCase()}
               </text>
               {(L.twoLines ? splitLine(line.text) : [line.text]).map((part, k) => (
-                <text key={k} x={b.x + 20 + icon} y={b.y + b.h * (L.twoLines ? 0.58 + k * 0.22 : 0.72)} fontSize={L.text.line} fill={TONE[line.tone]}>
+                <text key={`${k}-${part}`} className="nx-in" x={b.x + 20 + icon} y={b.y + b.h * (L.twoLines ? 0.58 + k * 0.22 : 0.72)} fontSize={L.text.line} fill={TONE[line.tone]}>
                   {fit(part, L.text.chars)}
                 </text>
               ))}
-              {on ? <circle cx={b.x + b.w - 12} cy={b.y + 12} r={3} fill={color} className="nx-blink" /> : null}
+              <circle cx={b.x + b.w - 12} cy={b.y + 12} r={on ? 3.2 : 2} fill={on ? color : TONE[line.tone]} opacity={on ? 1 : 0.45} className={on ? "nx-blink" : undefined} />
             </g>
           );
         })}
 
-        {/* paquets de données */}
+        {/* paquets de données : comètes avec traînée */}
         {packets.map((p) => (
           <g key={p.key}>
-            <circle cx={p.at.x} cy={p.at.y} r={7} fill={p.color} opacity={0.22} />
-            <circle cx={p.at.x} cy={p.at.y} r={3.3} fill={p.color} filter="url(#dk-glow)" />
-            <circle cx={p.at.x} cy={p.at.y} r={1.4} fill="#ffffff" />
+            {p.points.slice(1).map((q, k) => (
+              <circle key={k} cx={q.x} cy={q.y} r={Math.max(0.6, 3 - k * 0.5)} fill={p.color} opacity={0.5 - k * 0.08} />
+            ))}
+            {p.points[0] ? (
+              <>
+                <circle cx={p.points[0].x} cy={p.points[0].y} r={8} fill={p.color} opacity={0.22} filter="url(#dk-soft)" />
+                <circle cx={p.points[0].x} cy={p.points[0].y} r={3.4} fill={p.color} filter="url(#dk-glow)" />
+                <circle cx={p.points[0].x} cy={p.points[0].y} r={1.5} fill="#ffffff" />
+              </>
+            ) : null}
           </g>
         ))}
       </svg>

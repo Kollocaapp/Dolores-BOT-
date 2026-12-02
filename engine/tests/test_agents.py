@@ -248,3 +248,58 @@ def test_strategy_agent_compares_once_per_hour():
     assert ranking[0]["buy_and_hold_pct"] == {PAIR: "10.00"}
     assert agent.compare(NOW + timedelta(minutes=5), portfolios, equities, {}) is None
     assert agent.compare(NOW + timedelta(hours=1), portfolios, equities, {PAIR: D("110")})
+
+
+# --- tendance (décision du 2 décembre 2026) ------------------------------------------------
+
+
+def test_signal_suit_la_tendance_et_pas_seulement_le_croisement():
+    # Croisement à l'heure 10, puis la tendance continue : le signal reste à l'achat.
+    view = build_view(flat_hours([100] * 10 + [110, 112, 114]))
+    s = MarketAgent(3, 6).analyze(PAIR, view)
+    assert s.signal == "buy"
+    assert "tendance haussière" in s.explanation
+    assert s.since is not None and s.since.hour == 10
+
+
+def test_tendance_baissiere_donne_un_signal_de_vente():
+    view = build_view(flat_hours([110] * 10 + [100, 98, 97]))
+    s = MarketAgent(3, 6).analyze(PAIR, view)
+    assert s.signal == "sell"
+
+
+def test_robot_demarre_en_tendance_haussiere_achete_sans_attendre_un_croisement():
+    from nexus_engine.agents.core import NexusCore
+
+    store = FakeStore()
+    store.candles = list(flat_hours([100] * 10 + [110, 112, 114]))
+    now = T0 + timedelta(hours=13, minutes=1)
+    core = NexusCore(store, pairs=[PAIR], params=PARAMS, fast=3, slow=6, daily_loss_pct=D("5"))
+    core.step(now)
+    assert [o.side for o in store.orders.values()] == ["buy"]
+
+
+def test_pas_de_rachat_apres_un_stop_loss_dans_la_meme_tendance():
+    from nexus_engine.agents.core import NexusCore
+
+    store = FakeStore()
+    store.candles = list(flat_hours([100] * 10 + [110, 112, 114]))
+    store.positions.append(
+        Position(
+            portfolio_id="u1",
+            pair=PAIR,
+            quantity=D("1"),
+            entry_price=D("110"),
+            cost=D("110"),
+            entry_fee=D("0.6"),
+            stop_price=D("104.5"),
+            opened_at=T0 + timedelta(hours=11),
+            status="closed",
+            exit_reason="stop_loss",
+            closed_at=T0 + timedelta(hours=12),
+            id=1,
+        )
+    )
+    now = T0 + timedelta(hours=13, minutes=1)
+    NexusCore(store, pairs=[PAIR], params=PARAMS, fast=3, slow=6, daily_loss_pct=D("5")).step(now)
+    assert store.orders == {}  # la tendance a commencé avant le stop : pas de rachat

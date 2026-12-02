@@ -51,8 +51,8 @@ export function crossoverState(pair: Pick<CyclePair, "fast_sma" | "slow_sma"> | 
       closeness,
       headline: near ? "Proche d'un achat" : "En attente d'un achat",
       detail: near
-        ? "La moyenne courte est juste sous la longue : un croisement haussier (achat) peut arriver dans les prochaines heures."
-        : "La moyenne courte est sous la longue (marché plutôt baissier). Le robot n'achète qu'au croisement haussier.",
+        ? "La moyenne courte est juste sous la longue : si elle repasse au-dessus, le robot achète."
+        : "La moyenne courte est sous la longue (tendance baissière) : le robot reste en liquide.",
       tone: near ? "warn" : "neutral",
     };
   }
@@ -60,11 +60,11 @@ export function crossoverState(pair: Pick<CyclePair, "fast_sma" | "slow_sma"> | 
     spreadPct: spread,
     side: "above",
     closeness,
-    headline: near ? "Proche d'un repli" : "Tendance haussière installée",
+    headline: near ? "Proche d'un repli" : "Tendance haussière",
     detail: near
-      ? "La moyenne courte redescend vers la longue. Aucun achat n'aura lieu avant un nouveau croisement haussier."
-      : "La moyenne courte est déjà au-dessus de la longue : le croisement d'achat est passé. Le robot attend une baisse puis un nouveau croisement haussier pour acheter.",
-    tone: "neutral",
+      ? "La moyenne courte redescend vers la longue : si elle passe dessous, le robot vend."
+      : "La moyenne courte est au-dessus de la longue : le robot achète, ou garde sa position (sauf après un stop-loss dans cette tendance).",
+    tone: near ? "warn" : "ok",
   };
 }
 

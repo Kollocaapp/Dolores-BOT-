@@ -34,6 +34,10 @@ NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fon
 - Oracle Cloud écarté (risque de suspension pour inactivité) ; DigitalOcean choisi (Hetzner demandait une pièce d'identité).
 - Dépôt rendu public pour pouvoir télécharger `setup.sh` depuis le serveur ; il peut être repassé en privé (Settings → Danger Zone), `setup.sh` ne serait alors plus téléchargeable.
 
+## Règle de décision (depuis le 2 décembre 2026)
+- Le robot **suit la tendance** des moyennes 20/50 h : courte au-dessus de la longue → achat ou position gardée ; en dessous → vente. Pas de rachat après un stop-loss dans la même tendance. Validation de 2 semaines comptée à partir de ce déploiement. Détails : `docs/phases/phase-labo.md`.
+- Panel : graphiques de bougies déplaçables (glisser, molette ou pincement pour zoomer, double-clic pour revenir), bureau des agents animé (lumière sur les liaisons, comètes, cœur à la couleur de l'étape).
+
 ## Ce qui reste ouvert
 - Notifications push : il faut générer une nouvelle paire de clés sur le serveur (`nexus-engine vapid`), mettre la clé publique dans Vercel (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`) et la clé privée dans la configuration du moteur. Telegram : optionnel, non configuré.
 - Andreas : test réel de la connexion avec 2FA, installation de la PWA sur iPhone et Android.

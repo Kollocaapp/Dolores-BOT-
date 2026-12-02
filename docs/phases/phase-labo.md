@@ -87,3 +87,11 @@ Figées avant toute lecture de leurs résultats. Le laboratoire compte 23 métho
 - Écart acheteur-vendeur réel (carnet d'ordres) : il faudrait collecter ces données en direct pendant plusieurs semaines avant de pouvoir les utiliser ; le test « frais doublés » couvre ce risque en attendant.
 - Nouvelles sources de prix : trois sont déjà croisées (Coinbase, Kraken, CoinGecko).
 - Nouvelles paires et apprentissage automatique : après la validation, comme décidé.
+
+## Décision : le robot suit la tendance (2 décembre 2026)
+Décision d'Andreas (« il faut qu'il prenne les sous dans le portefeuille »), consignée ici comme le veut la règle du projet.
+- **Avant** : achat seulement à l'heure exacte du croisement haussier des moyennes 20/50 h. Démarré en pleine tendance haussière, le robot avait raté le croisement et restait en liquide.
+- **Maintenant** : moyenne 20 h au-dessus de la 50 h → achat (ou position conservée) ; en dessous → vente. Même stratégie et mêmes positions qu'avant, sauf au démarrage ou après une pause, où le robot n'attend plus un nouveau croisement.
+- **Garde-fou** : après un stop-loss, pas de rachat dans la même tendance (il faut une nouvelle tendance haussière), pour éviter d'acheter et de revendre en boucle.
+- Inchangé : chaîne Risque → Portefeuille, taille 20 %, stop-loss 5 %, pause à 5 % de perte du jour, exécution à l'ouverture de l'heure suivante, frais et glissement.
+- **Validation** : le compteur de 2 semaines repart du déploiement de cette règle (2 décembre 2026), puisque la règle de décision change.

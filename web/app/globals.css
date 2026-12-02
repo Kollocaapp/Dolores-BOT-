@@ -61,3 +61,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .nx-breathe, .nx-ring, .nx-wave, .nx-flow, .nx-blink, .nx-in { animation: none; }
 }
+
+/* Bureau des agents : la carte survolée s'éclaire. */
+.dk .dk-card .dk-bg { transition: stroke-opacity 0.25s ease; }
+.dk .dk-card:hover .dk-bg,
+.dk .dk-card:focus-visible .dk-bg { stroke-opacity: 0.7; }
+.dk .dk-card:focus { outline: none; }
