@@ -1,15 +1,15 @@
 # Mémoire du projet NEXUS (point de reprise)
 
-Dernière mise à jour : 2 décembre 2026, 00 h UTC. Le dépôt est public : aucune donnée personnelle, aucun secret ici.
+Dernière mise à jour : 2 décembre 2026, 00 h 30 UTC. Le dépôt est public : aucune donnée personnelle, aucun secret ici.
 
 ## En une phrase
 NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fonds fictifs, prix réels). Il tourne en continu sur un serveur, écrit son état dans Supabase, et un panel web (PWA) le suit en direct.
 
 ## État au 2 décembre 2026
 - **Phases 0 à 9 livrées** et en ligne. Phase 10 (IA locale) différée. **Phase 11 (validation) en cours**, ramenée à **2 semaines** sur décision d'Andreas (consignée dans `docs/phases/phase-labo.md`, PR #20).
-- **Moteur** : Droplet DigitalOcean « NEXUSBOT » (Ubuntu 24.04, 1 Go, environ 6 $/mois, Amsterdam). Déployé sur `main` @ `5672c7b`, en marche depuis le 1er décembre 2026 à 11 h 31 UTC (début du compteur de validation ; point d'étape vers le 15 décembre). Redémarre seul après un plantage, jamais après une pause ou un arrêt voulu.
+- **Moteur** : Droplet DigitalOcean « NEXUSBOT » (Ubuntu 24.04, 1 Go, environ 6 $/mois, Amsterdam). Déployé sur `main` @ `247ce34`, en marche depuis le 1er décembre 2026 à 11 h 31 UTC (début du compteur de validation ; point d'étape vers le 15 décembre). Redémarre seul après un plantage, jamais après une pause ou un arrêt voulu.
 - **Panel** : https://nexus-panel-kolloca.vercel.app (Vercel, 2FA obligatoire, un seul compte administrateur partagé). Pastille « En direct » quand le moteur vit.
-- **Base** : Supabase « NEXUS-BOT », RLS sur toutes les tables, 10 migrations appliquées (dernière : `20261208090000_lab_familles`).
+- **Base** : Supabase « NEXUS-BOT », RLS sur toutes les tables, 11 migrations appliquées (dernière : `20261209090000_lab_statistiques`).
 - **Portefeuille** : un seul portefeuille fictif commun, `utilisateur-1` (1 000 €).
 - **Ordres** : aucun depuis le démarrage. Normal : le robot n'achète que sur un **croisement des moyennes 20/50 heures** ; le dernier croisement (BTC, 9 h UTC le 1er décembre) a eu lieu avant son démarrage, et il n'achète jamais rétroactivement. Rythme attendu : environ 2 achats par paire et par semaine, avec de fortes variations ; il peut y avoir des semaines sans ordre.
 
@@ -21,9 +21,11 @@ NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fon
 - **Alerte** si une source de prix est muette pendant 5 cycles (sans pause du moteur).
 
 ## Laboratoire (n'agit jamais sur le robot)
-- 20 méthodes + 2 références (acheter et garder, hasard), recalculées chaque heure sur 180 jours : apprentissage, période jamais vue (3 tranches de 30 jours), essai en avant depuis le 1er décembre. Verdict publié seulement quand il change.
-- Méthodes : moyennes (5/20, 10/30, 20/50 = champion, 24/72, 50/150, 10/50, 12/26, 30/90, 3/12), cassures (12/6, 24/12, 48/24, 72/24, 120/48 heures), Turtle 20 et 55 jours, RSI (14 et 7), MACD 12/26/9, Bollinger 20/2.
-- Une méthode n'est candidate à une promotion que si elle bat le champion sur chaque tranche, bat le hasard et tient 14 jours en essai en avant. **La décision reste humaine.**
+- 23 méthodes + 2 références (acheter et garder, hasard), recalculées chaque heure sur 180 jours : apprentissage, période jamais vue (3 tranches de 30 jours), essai en avant depuis le 1er décembre. Verdict publié seulement quand il change.
+- Méthodes : moyennes (5/20, 10/30, 20/50 = champion, 24/72, 50/150, 10/50, 12/26, 30/90, 3/12), cassures (12/6, 24/12, 48/24, 72/24, 120/48 heures), Turtle 20 et 55 jours, RSI (14 et 7), MACD 12/26/9, Bollinger 20/2, et le champion avec gestion du risque (filtre de tendance 200 h, taille selon la volatilité, stop selon la volatilité).
+- Mesures de solidité : part des 100 stratégies au hasard battues (seuil 90 %), résultat avec frais doublés, résultat par type de marché (hausse, baisse, plat).
+- Premier résultat (BTC) : le filtre de tendance perd bien moins que le champion (-0,69 % contre -2,65 % par 30 jours, 96 % du hasard battu) mais perd quand même, et une partie de l'avantage vient de ce qu'il achète peu en marché baissier. Seul l'essai en avant tranchera.
+- Une méthode n'est candidate à une promotion que si elle bat le champion sur chaque tranche, bat au moins 90 % des tirages au hasard et tient 14 jours en essai en avant. **La décision reste humaine.**
 - Réserve honnête : plusieurs méthodes ont été ajoutées après une première lecture des résultats ; seul l'essai en avant compte. Sur la période jamais vue, presque toutes perdent (le marché a baissé), comme acheter et garder.
 
 ## Décisions d'Andreas à retenir
@@ -40,6 +42,7 @@ NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fon
 ## Procédures
 - **Mise en ligne d'un changement** : PR → CI verte (4 contrôles) → fusion (accord d'Andreas) → si migration, workflow « Supabase » d'abord → puis workflow « Déploiement du moteur » (le panel se déploie seul sur Vercel).
 - **Serveur** : `docs/serveur.md`. Secrets GitHub en place : `NEXUS_DEPLOY_HOST`, `NEXUS_DEPLOY_HOST_KEY`, `NEXUS_DEPLOY_SSH_KEY` ; variable `NEXUS_SERVER_ACTIVE=true` (active le watchdog et coupe la collecte provisoire). Clé privée de déploiement effacée du serveur.
+- **Santé du serveur** : workflow toutes les 6 h (disque, mémoire, conteneur ; e-mail GitHub si problème). Premier passage réussi le 2 décembre. Test de reprise (plantage, redémarrage) : procédure dans `docs/serveur.md`, à faire par Andreas.
 - Lancer lint et tests **avant** de pousser (`ruff check . && ruff format --check . && pytest`) : deux PR ont été ouvertes avant que le lint passe.
 
 ## Règles à garder en tête
