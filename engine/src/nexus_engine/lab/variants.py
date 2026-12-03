@@ -10,10 +10,12 @@ from decimal import Decimal
 from nexus_engine.backtest.simulation import Strategy
 from nexus_engine.backtest.strategies import (
     BollingerReversion,
+    ChandelierExit,
     DonchianBreakout,
     MacdCrossover,
     RsiReversion,
     SmaCrossover,
+    TrendEnsemble,
     TrendFilteredSma,
     VolatilitySized,
     VolatilityStop,
@@ -199,6 +201,44 @@ VARIANTS: tuple[Variant, ...] = (
             "quand il est calme, au lieu d'être fixe à 5 %."
         ),
         build=lambda closes: VolatilityStop(SmaCrossover(closes, fast=20, slow=50), closes),
+        warmup=52,
+    ),
+    # Méthodes issues de la recherche (3 décembre 2026), figées avant lecture des résultats.
+    Variant(
+        id="ensemble_tendances",
+        label="Ensemble de tendances (1 à 14 jours)",
+        family="sma",
+        params={
+            "horizons_h": [24, 48, 96, 168, 336],
+            "achat": "3 votes sur 5",
+            "vente": "moins de 2",
+        },
+        explanation=(
+            "Cinq horizons (1, 2, 4, 7 et 14 jours) votent : le prix est-il au-dessus de sa "
+            "moyenne ? Achat à 3 votes sur 5, vente sous 2 ; la mise suit le nombre de votes."
+        ),
+        build=lambda closes: TrendEnsemble(closes),
+        warmup=338,
+    ),
+    Variant(
+        id="ensemble_chandelier",
+        label="Ensemble + stop suiveur (chandelier)",
+        family="sma",
+        params={"horizons_h": [24, 48, 96, 168, 336], "stop_suiveur": "3 x variation moyenne"},
+        explanation=(
+            "L'ensemble de tendances, avec un stop qui monte avec le prix : vente si le prix "
+            "retombe de 3 fois sa variation horaire moyenne sous son plus haut depuis l'achat."
+        ),
+        build=lambda closes: ChandelierExit(TrendEnsemble(closes), closes),
+        warmup=338,
+    ),
+    Variant(
+        id="sma_20_50_chandelier",
+        label="20/50 + stop suiveur (chandelier)",
+        family="sma",
+        params={"fast": 20, "slow": 50, "stop_suiveur": "3 x variation moyenne"},
+        explanation="Le champion, avec un stop qui suit le prix à la hausse.",
+        build=lambda closes: ChandelierExit(SmaCrossover(closes, fast=20, slow=50), closes),
         warmup=52,
     ),
     Variant(
