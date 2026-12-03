@@ -319,3 +319,83 @@ def _volatility(values: Sequence[Decimal], window: int) -> list[Decimal | None]:
             variance = sum(((m - mean) ** 2 for m in moves), Decimal("0")) / window
             out[i] = variance.sqrt()
     return out
+
+
+class TrendEnsemble:
+    """Ensemble de tendances sur plusieurs durées (« time-series momentum » à horizons multiples,
+    méthode la mieux étayée par les études sur la crypto). Chaque horizon vote : prix au-dessus de
+    sa moyenne sur cet horizon. Achat si au moins `enter` votes sur `len(lookbacks)` sont
+    haussiers, vente si moins de `exit_` le sont. La taille de position suit la part de votes."""
+
+    name = "trend_ensemble"
+
+    def __init__(
+        self,
+        closes: Sequence[Decimal],
+        lookbacks: Sequence[int] = (24, 48, 96, 168, 336),
+        enter: int = 3,
+        exit_: int = 2,
+        fraction: Decimal = Decimal("0.20"),
+    ) -> None:
+        if not 1 <= exit_ <= enter <= len(lookbacks):
+            raise ValueError("il faut 1 <= exit_ <= enter <= nombre d'horizons")
+        self.closes = list(closes)
+        self.enter, self.exit_, self.fraction = enter, exit_, fraction
+        self.n = len(lookbacks)
+        self.means = [_sma(closes, lb) for lb in lookbacks]
+
+    def votes(self, index: int) -> int | None:
+        total = 0
+        for mean in self.means:
+            m = mean[index]
+            if m is None:
+                return None
+            total += 1 if self.closes[index] > m else 0
+        return total
+
+    def signal(self, index: int, in_position: bool) -> str:
+        v = self.votes(index)
+        if v is None:
+            return HOLD
+        if not in_position and v >= self.enter:
+            return BUY
+        if in_position and v < self.exit_:
+            return SELL
+        return HOLD
+
+    def position_fraction(self, index: int) -> Decimal:
+        v = self.votes(index) or 0
+        return self.fraction * Decimal(v) / Decimal(self.n)
+
+
+class ChandelierExit:
+    """Sortie « chandelier » : la stratégie de base décide des achats ; la position est vendue si
+    le prix retombe sous le plus haut atteint depuis l'achat moins `mult` fois la variation horaire
+    moyenne (approximation de l'ATR). Le stop suit le prix à la hausse, jamais à la baisse."""
+
+    def __init__(
+        self, base: Strategy, closes: Sequence[Decimal], mult: int = 3, window: int = 24
+    ) -> None:
+        self.base, self.closes, self.mult = base, list(closes), Decimal(mult)
+        self.name = f"{base.name}_chandelier"
+        self.range: list[Decimal | None] = [None] * len(closes)
+        with decimal.localcontext(DECIMAL_CONTEXT):
+            for i in range(window, len(closes)):
+                moves = [abs(closes[j] - closes[j - 1]) for j in range(i - window + 1, i + 1)]
+                self.range[i] = sum(moves, Decimal("0")) / window
+        self._peak: Decimal | None = None
+
+    def signal(self, index: int, in_position: bool) -> str:
+        close = self.closes[index]
+        if not in_position:
+            self._peak = None
+            return self.base.signal(index, in_position)
+        self._peak = close if self._peak is None else max(self._peak, close)
+        atr = self.range[index]
+        if atr is not None and close < self._peak - self.mult * atr:
+            return SELL
+        return self.base.signal(index, in_position)
+
+    def position_fraction(self, index: int) -> Decimal:
+        sizing = getattr(self.base, "position_fraction", None)
+        return sizing(index) if sizing else Decimal("0.20")

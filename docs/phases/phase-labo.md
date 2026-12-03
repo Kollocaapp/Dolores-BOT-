@@ -99,3 +99,17 @@ Décision d'Andreas (« il faut qu'il prenne les sous dans le portefeuille »), 
 ## Pause pour cours incohérents : écart persistant exigé (3 décembre 2026)
 Le 3 décembre à 10 h 14 UTC, pendant une chute rapide (BTC de 55 000 à 48 000 €), Coinbase et Kraken ont affiché pendant une seule minute des clôtures écartées de 1,06 %. La règle mettait le moteur en pause dès un seul écart au-dessus du seuil de 1 %, et la pause demande une relance manuelle : le robot est resté bloqué près de deux heures.
 Désormais, la pause n'a lieu que si l'écart entre deux places de marché dure **3 cycles consécutifs** (environ 3 minutes). Le seuil de 1 % est inchangé ; une vraie panne ou un vrai décrochage d'une source reste détecté.
+
+## Recherche de méthodes plus performantes (3 décembre 2026)
+Recherche sur internet et GitHub (études sur le « time-series momentum » en crypto, stratégies Freqtrade, guides ATR). Trois pistes sérieuses retenues et ajoutées au laboratoire, figées avant lecture des résultats :
+- **Ensemble de tendances** : 5 horizons (1, 2, 4, 7, 14 jours) votent ; achat à 3 votes sur 5, mise proportionnelle aux votes.
+- **Stop suiveur « chandelier »** : vente si le prix retombe de 3 fois sa variation horaire moyenne sous son plus haut depuis l'achat (appliqué à l'ensemble et au champion).
+Premier résultat sur 90 jours jamais vus (données réelles, base locale, marché en forte baisse : acheter et garder −10,6 %/30 j sur BTC) :
+| Méthode (BTC) | par 30 j | baisse max | hasard battu |
+|---|---|---|---|
+| Turtle 20 jours | −0,03 % | 1,5 % | 100 % |
+| 20/50 + filtre de tendance | −0,74 % | 2,9 % | 99 % |
+| 20/50 + stop suiveur | −2,22 % | 6,2 % | 47 % |
+| Ensemble de tendances | −2,60 % | 7,4 % | 30 % |
+| Robot actuel (20/50) | −2,88 % | 8,7 % | 22 % |
+Aucune méthode ne gagne dans ce marché ; celles qui perdent le moins sont celles qui tradent le moins. L'ensemble, très étudié sur des données journalières, ne fait pas mieux que le champion sur des bougies horaires. Rien n'est promu automatiquement : décision d'Andreas.
