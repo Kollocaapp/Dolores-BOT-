@@ -63,7 +63,7 @@ export function crossoverState(pair: Pick<CyclePair, "fast_sma" | "slow_sma"> | 
     headline: near ? "Proche d'un repli" : "Tendance haussière",
     detail: near
       ? "La moyenne courte redescend vers la longue : si elle passe dessous, le robot vend."
-      : "La moyenne courte est au-dessus de la longue : le robot achète, ou garde sa position (sauf après un stop-loss dans cette tendance).",
+      : "La moyenne courte est au-dessus de la longue : le robot achète si le cours est aussi au-dessus de sa moyenne 200 h, ou garde sa position.",
     tone: near ? "warn" : "ok",
   };
 }

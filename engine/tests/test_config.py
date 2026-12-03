@@ -125,3 +125,9 @@ def test_simulation_bounds_enforced(name, value):
 def test_sma_fast_must_be_below_slow():
     with pytest.raises(ConfigError, match="NEXUS_SMA_FAST"):
         Settings.from_env({**VALID, "NEXUS_SMA_FAST": "50", "NEXUS_SMA_SLOW": "50"})
+
+
+def test_filtre_de_tendance_configure():
+    assert Settings.from_env(VALID).sma_trend == 200
+    with pytest.raises(ConfigError, match="NEXUS_SMA_TREND"):
+        Settings.from_env({**VALID, "NEXUS_SMA_TREND": "40"})

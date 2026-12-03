@@ -125,6 +125,7 @@ def engine_parameters(settings: Settings) -> dict[str, str]:
         "param.stop_loss_pct": str(settings.stop_loss_pct),
         "param.daily_loss_pct": str(settings.daily_loss_pct),
         "param.sma": f"{settings.sma_fast}/{settings.sma_slow}",
+        "param.sma_trend": str(settings.sma_trend),
         "param.price_deviation_pct": str(settings.price_deviation_pct),
     }
 
@@ -189,6 +190,7 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
         params=settings.simulation_params(),
         fast=settings.sma_fast,
         slow=settings.sma_slow,
+        trend=settings.sma_trend,
         daily_loss_pct=settings.daily_loss_pct,
         trading_allowed=control.trading_allowed,
     )
@@ -201,7 +203,8 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
                     "start",
                     f"Moteur démarré ({state}{' : ' + reason if reason else ''}) : portefeuilles "
                     f"{', '.join(settings.portfolios)}, paires {', '.join(settings.pairs)}, "
-                    f"moyennes {settings.sma_fast}/{settings.sma_slow} heures, "
+                    f"moyennes {settings.sma_fast}/{settings.sma_slow} heures, filtre "
+                    f"{settings.sma_trend} h, "
                     f"capital {settings.capital} €.",
                 )
             )

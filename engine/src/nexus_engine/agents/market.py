@@ -4,11 +4,16 @@ Règle (décision d'Andreas, 2 décembre 2026) : le signal suit la TENDANCE des 
 seulement l'instant du croisement. Moyenne 20 h au-dessus de la 50 h : achat ; en dessous : vente.
 Le robot ne rate ainsi plus une tendance déjà commencée (au démarrage, après une pause). Les
 positions détenues sont les mêmes qu'avec la règle du croisement, sauf au démarrage.
+
+Filtre de tendance (décision d'Andreas, 3 décembre 2026) : un achat n'est autorisé que si le
+dernier cours est au-dessus de la moyenne des `trend` dernières heures (200 h par défaut). Sans
+assez d'historique pour la calculer, aucun achat. Les ventes ne sont pas filtrées.
 """
 
 from __future__ import annotations
 
 import decimal
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -52,13 +57,20 @@ class MarketSignal:
 class MarketAgent:
     name = "market"
 
-    def __init__(self, fast: int, slow: int) -> None:
+    def __init__(self, fast: int, slow: int, trend: int | None = None) -> None:
         if not 1 <= fast < slow:
             raise ValueError("il faut 1 <= fast < slow")
+        if trend is not None and trend <= slow:
+            raise ValueError("la moyenne de tendance doit être plus longue que la lente")
         self.fast = fast
         self.slow = slow
+        self.trend = trend
 
-    def analyze(self, pair: str, view: MarketView) -> MarketSignal:
+    def analyze(
+        self, pair: str, view: MarketView, trend_closes: Sequence[Decimal] | None = None
+    ) -> MarketSignal:
+        """`trend_closes` : clôtures horaires plus longues (table horaire), pour la moyenne de
+        tendance ; à défaut, les heures reconstruites à partir des minutes."""
         hours = view.hours
         needed = self.slow + 1
         if len(hours) < needed:
@@ -120,6 +132,22 @@ class MarketAgent:
             explanation = f"tendance baissière{start} ({averages})."
         else:
             explanation = f"moyennes égales à {last.open_time:%H:%M} UTC ({averages})."
+
+        trend_value = None
+        if self.trend is not None and signal == BUY:
+            series = list(trend_closes) if trend_closes else closes
+            if len(series) >= self.trend:
+                with decimal.localcontext(DECIMAL_CONTEXT):
+                    trend_value = sum(series[-self.trend :], Decimal("0")) / self.trend
+            if trend_value is None:
+                signal = HOLD
+                explanation += f" Achat bloqué : moins de {self.trend} heures d'historique."
+            elif last.close <= trend_value:
+                signal = HOLD
+                explanation += (
+                    f" Achat bloqué par le filtre : cours {last.close:.2f} sous la moyenne "
+                    f"{self.trend} h ({trend_value:.2f})."
+                )
 
         return MarketSignal(
             pair=pair,

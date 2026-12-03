@@ -48,6 +48,7 @@ class Settings:
     daily_loss_pct: Decimal = Decimal("5")
     sma_fast: int = 20
     sma_slow: int = 50
+    sma_trend: int = 200
     telegram_bot_token: str | None = field(default=None, repr=False)
     telegram_chat_id: str | None = field(default=None, repr=False)
     vapid_private_key: str | None = field(default=None, repr=False)
@@ -127,6 +128,9 @@ class Settings:
         sma_slow = _integer(environ, "NEXUS_SMA_SLOW", "50", 2, 1000)
         if sma_fast >= sma_slow:
             raise ConfigError("NEXUS_SMA_FAST doit être inférieur à NEXUS_SMA_SLOW")
+        sma_trend = _integer(environ, "NEXUS_SMA_TREND", "200", 3, 2000)
+        if sma_trend <= sma_slow:
+            raise ConfigError("NEXUS_SMA_TREND doit être supérieur à NEXUS_SMA_SLOW")
 
         telegram_bot_token = environ.get("NEXUS_TELEGRAM_BOT_TOKEN", "").strip() or None
         telegram_chat_id = environ.get("NEXUS_TELEGRAM_CHAT_ID", "").strip() or None
@@ -159,6 +163,7 @@ class Settings:
             daily_loss_pct=daily_loss_pct,
             sma_fast=sma_fast,
             sma_slow=sma_slow,
+            sma_trend=sma_trend,
             telegram_bot_token=telegram_bot_token,
             telegram_chat_id=telegram_chat_id,
             vapid_private_key=vapid_private_key,
