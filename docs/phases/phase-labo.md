@@ -95,3 +95,7 @@ Décision d'Andreas (« il faut qu'il prenne les sous dans le portefeuille »), 
 - **Garde-fou** : après un stop-loss, pas de rachat dans la même tendance (il faut une nouvelle tendance haussière), pour éviter d'acheter et de revendre en boucle.
 - Inchangé : chaîne Risque → Portefeuille, taille 20 %, stop-loss 5 %, pause à 5 % de perte du jour, exécution à l'ouverture de l'heure suivante, frais et glissement.
 - **Validation** : le compteur de 2 semaines repart du déploiement de cette règle (2 décembre 2026), puisque la règle de décision change.
+
+## Pause pour cours incohérents : écart persistant exigé (3 décembre 2026)
+Le 3 décembre à 10 h 14 UTC, pendant une chute rapide (BTC de 55 000 à 48 000 €), Coinbase et Kraken ont affiché pendant une seule minute des clôtures écartées de 1,06 %. La règle mettait le moteur en pause dès un seul écart au-dessus du seuil de 1 %, et la pause demande une relance manuelle : le robot est resté bloqué près de deux heures.
+Désormais, la pause n'a lieu que si l'écart entre deux places de marché dure **3 cycles consécutifs** (environ 3 minutes). Le seuil de 1 % est inchangé ; une vraie panne ou un vrai décrochage d'une source reste détecté.

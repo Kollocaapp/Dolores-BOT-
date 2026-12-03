@@ -95,8 +95,26 @@ def test_scenario_1_inconsistent_prices_pause_engine():
     fresh(store)
     sup = supervisor(store, FakeCollector([deviation()]))
     sup.iterate()
-    assert store.engine_state[0] == PAUSED
+    sup.iterate()
+    assert store.engine_state[0] == RUNNING  # deux minutes d'écart : pas encore de pause
+    sup.iterate()
+    assert store.engine_state[0] == PAUSED  # troisième cycle consécutif : pause
     assert "cours incohérents" in store.engine_state[1]
+    assert "3 cycles consécutifs" in store.engine_state[1]
+
+
+def test_ecart_ponctuel_pendant_une_chute_ne_met_pas_en_pause():
+    store = FakeEngineStore()
+    fresh(store)
+    sup = supervisor(store, FakeCollector([deviation()]))
+    sup.iterate()
+    sup.iterate()
+    sup.collector = FakeCollector()  # les sources se remettent d'accord
+    sup.iterate()
+    sup.collector = FakeCollector([deviation()])
+    sup.iterate()
+    sup.iterate()
+    assert store.engine_state[0] == RUNNING  # le compteur est reparti de zéro
 
 
 def test_scenario_2_repeated_errors_pause_engine_after_five():
@@ -165,8 +183,8 @@ def test_pause_is_alerted_once_and_notified():
     fresh(store)
     notifier = RecordingNotifier()
     sup = supervisor(store, FakeCollector([deviation()]), notifier)
-    sup.iterate()
-    sup.iterate()
+    for _ in range(5):  # pause au 3e cycle, puis plus aucune répétition
+        sup.iterate()
     assert len(store.alerts) == 1
     level, source, message, notified = store.alerts[0]
     assert (level, source, notified) == ("critical", "system", True)
