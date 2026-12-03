@@ -303,3 +303,37 @@ def test_pas_de_rachat_apres_un_stop_loss_dans_la_meme_tendance():
     now = T0 + timedelta(hours=13, minutes=1)
     NexusCore(store, pairs=[PAIR], params=PARAMS, fast=3, slow=6, daily_loss_pct=D("5")).step(now)
     assert store.orders == {}  # la tendance a commencé avant le stop : pas de rachat
+
+
+# --- filtre de tendance (décision du 3 décembre 2026) -------------------------------------
+
+
+def test_filtre_bloque_l_achat_sous_la_moyenne_longue():
+    # Croisement haussier, mais le cours (114) reste sous la moyenne 8 h des clôtures fournies.
+    view = build_view(flat_hours([100] * 10 + [110, 112, 114]))
+    s = MarketAgent(3, 6, trend=8).analyze(PAIR, view, [D("200")] * 8)
+    assert s.signal == "hold"
+    assert "Achat bloqué par le filtre" in s.explanation
+
+
+def test_filtre_laisse_passer_l_achat_au_dessus_de_la_moyenne_longue():
+    view = build_view(flat_hours([100] * 10 + [110, 112, 114]))
+    s = MarketAgent(3, 6, trend=8).analyze(PAIR, view, [D("90")] * 8)
+    assert s.signal == "buy"
+
+
+def test_filtre_sans_historique_suffisant_n_achete_pas():
+    view = build_view(flat_hours([100] * 10 + [110, 112, 114]))
+    s = MarketAgent(3, 6, trend=500).analyze(PAIR, view)
+    assert s.signal == "hold" and "historique" in s.explanation
+
+
+def test_filtre_ne_bloque_jamais_une_vente():
+    view = build_view(flat_hours([110] * 10 + [100, 98, 97]))
+    s = MarketAgent(3, 6, trend=8).analyze(PAIR, view, [D("50")] * 8)
+    assert s.signal == "sell"
+
+
+def test_moyenne_de_tendance_plus_longue_que_la_lente():
+    with pytest.raises(ValueError):
+        MarketAgent(3, 6, trend=5)

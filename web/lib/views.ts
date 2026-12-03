@@ -210,6 +210,7 @@ const PARAMETER_LABELS: Array<[string, string, string]> = [
   ["param.stop_loss_pct", "Stop-loss", " % sous le prix d'entrée"],
   ["param.daily_loss_pct", "Perte journalière avant pause", " %"],
   ["param.sma", "Moyennes mobiles (courte/longue)", " heures"],
+  ["param.sma_trend", "Filtre de tendance (achat au-dessus de la moyenne)", " heures"],
   ["param.price_deviation_pct", "Écart toléré entre sources", " %"],
   ["param.iteration_seconds", "Intervalle entre deux itérations", " s"],
   ["engine.version", "Version du moteur", ""],

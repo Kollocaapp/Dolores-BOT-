@@ -34,7 +34,10 @@ NEXUS est un robot d'analyse du marché crypto en **simulation uniquement** (fon
 - Oracle Cloud écarté (risque de suspension pour inactivité) ; DigitalOcean choisi (Hetzner demandait une pièce d'identité).
 - Dépôt rendu public pour pouvoir télécharger `setup.sh` depuis le serveur ; il peut être repassé en privé (Settings → Danger Zone), `setup.sh` ne serait alors plus téléchargeable.
 
-## Règle de décision (depuis le 2 décembre 2026)
+## Règle de décision (depuis le 3 décembre 2026)
+- **Filtre de tendance** ajouté : achat seulement si moyenne 20 h > 50 h ET cours > moyenne 200 h (`NEXUS_SMA_TREND`). Choisi après recherche et test au laboratoire (voir `docs/phases/phase-labo.md`). Pause pour cours incohérents : seulement si l'écart dure 3 cycles.
+
+## Règle de décision (2 décembre 2026, toujours valable)
 - Le robot **suit la tendance** des moyennes 20/50 h : courte au-dessus de la longue → achat ou position gardée ; en dessous → vente. Pas de rachat après un stop-loss dans la même tendance. Validation de 2 semaines comptée à partir de ce déploiement. Détails : `docs/phases/phase-labo.md`.
 - Panel : graphiques de bougies déplaçables (glisser, molette ou pincement pour zoomer, double-clic pour revenir), bureau des agents animé (lumière sur les liaisons, comètes, cœur à la couleur de l'étape).
 

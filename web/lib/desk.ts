@@ -49,6 +49,8 @@ export function deskLine(agent: string, ctx: DeskContext): DeskLine {
     case "buy": {
       const buying = ctx.pairs.filter((p) => cycle?.pairs[p]?.signal === "buy");
       if (buying.length) return { text: `signal d'achat ${buying.map(short).join(", ")}`, tone: "ok" };
+      const filtered = ctx.pairs.filter((p) => (cycle?.pairs[p]?.explanation ?? "").includes("bloqué par le filtre"));
+      if (filtered.length) return { text: `filtre 200 h · ${filtered.map(short).join(", ")} sous la moyenne`, tone: "warn" };
       const near = ctx.pairs.filter((p) => crossoverState(cycle?.pairs[p]).headline === "Proche d'un achat");
       if (near.length) return { text: `proche d'un achat · ${near.map(short).join(", ")}`, tone: "warn" };
       return { text: "aucun achat : pas de croisement", tone: "neutral" };

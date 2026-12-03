@@ -100,6 +100,7 @@ class NexusCore:
         source: str = "coinbase",
         max_data_age_s: int = MAX_DATA_AGE_S,
         trading_allowed: Callable[[], bool] | None = None,
+        trend: int | None = None,
     ) -> None:
         if not Decimal("0") < daily_loss_pct < 100:
             raise ValueError("la perte journalière maximale doit être entre 0 et 100 %")
@@ -108,7 +109,8 @@ class NexusCore:
         self.params = params
         self.slow = slow
         self.source = source
-        self.market = MarketAgent(fast, slow)
+        self.trend = trend
+        self.market = MarketAgent(fast, slow, trend)
         self.buy = BuyAgent()
         self.sell = SellAgent()
         self.risk = RiskAgent(params, daily_loss_pct, max_data_age_s)
@@ -135,7 +137,10 @@ class NexusCore:
             pair: build_view(self.store.load_minutes(self.source, pair, start, end))
             for pair in self.pairs
         }
-        signals = {pair: self.market.analyze(pair, views[pair]) for pair in self.pairs}
+        signals = {
+            pair: self.market.analyze(pair, views[pair], self._trend_closes(pair, end))
+            for pair in self.pairs
+        }
 
         equities: dict[str, Decimal] = {}
         for portfolio in portfolios:
@@ -309,6 +314,19 @@ class NexusCore:
             log.warning(
                 "trace du cycle impossible", extra={"fields": {"error": type(exc).__name__}}
             )
+
+    def _trend_closes(self, pair: str, end: datetime) -> list[Decimal] | None:
+        """Clôtures horaires pour la moyenne de tendance, lues dans la table horaire (tenue à
+        jour par le laboratoire). None si le stockage ne la fournit pas."""
+        if self.trend is None or not hasattr(self.store, "lab_candles"):
+            return None
+        try:
+            stop = floor_hour(end)
+            rows = self.store.lab_candles(pair, stop - (self.trend + 6) * HOUR, stop)
+        except Exception as exc:  # la lecture échoue : pas de filtre calculable, donc pas d'achat
+            log.warning("tendance indisponible", extra={"fields": {"error": type(exc).__name__}})
+            return []
+        return [c.close for c in rows]
 
     # --- utilitaires ----------------------------------------------------------------------
 

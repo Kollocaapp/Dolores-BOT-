@@ -113,3 +113,10 @@ Premier résultat sur 90 jours jamais vus (données réelles, base locale, march
 | Ensemble de tendances | −2,60 % | 7,4 % | 30 % |
 | Robot actuel (20/50) | −2,88 % | 8,7 % | 22 % |
 Aucune méthode ne gagne dans ce marché ; celles qui perdent le moins sont celles qui tradent le moins. L'ensemble, très étudié sur des données journalières, ne fait pas mieux que le champion sur des bougies horaires. Rien n'est promu automatiquement : décision d'Andreas.
+
+## Décision : filtre de tendance 200 h sur le robot (3 décembre 2026)
+Décision d'Andreas après la recherche ci-dessus : le robot passe en « 20/50 + filtre de tendance », la méthode la plus solide du laboratoire sur la période jamais vue (−0,74 % par 30 jours contre −2,88 %, baisse maximale 2,9 % contre 8,7 %, 99 % des tirages au hasard battus, sur BTC).
+- Achat seulement si la moyenne 20 h est au-dessus de la 50 h **et** le cours au-dessus de sa moyenne des 200 dernières heures (calculée sur la table horaire). Sans 200 heures d'historique : aucun achat.
+- Ventes, stop-loss, pause, taille et frais inchangés.
+- Conséquence assumée : moins d'achats encore ; le robot reste en liquide dans les marchés baissiers.
+- Paramètre `NEXUS_SMA_TREND` (200 par défaut), publié dans le panel. Le compteur de validation repart de ce déploiement.

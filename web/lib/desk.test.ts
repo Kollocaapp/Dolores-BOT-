@@ -73,3 +73,17 @@ describe("une ligne par agent, tirée des vraies données", () => {
     expect(fit("abcdefghijkl", 6)).toBe("abcde…");
   });
 });
+
+describe("filtre de tendance", () => {
+  it("la carte Achat dit que le filtre bloque", () => {
+    const blocked = ctx({
+      trace: {
+        scan,
+        cycle: cycle({ "BTC/EUR": { signal: "hold", price: "1", age_s: 1, explanation: "tendance haussière. Achat bloqué par le filtre : cours sous la moyenne 200 h.", fast_sma: "101", slow_sma: "100" } }),
+        cycleId: 1,
+        at: null,
+      },
+    });
+    expect(deskLine("buy", blocked)).toMatchObject({ text: "filtre 200 h · BTC sous la moyenne", tone: "warn" });
+  });
+});
