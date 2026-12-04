@@ -1,6 +1,5 @@
 ---
 name: eu-web-compliance
-disable-model-invocation: true
 description: "Use when building, reviewing, or preparing to publish a website or web app subject to EU digital law: GDPR, ePrivacy (cookies, e-marketing), the EU AI Act, the Digital Services Act, or EU accessibility rules (EAA, Web Accessibility Directive, WCAG). Triggers: requests to check or improve 'GDPR compliance', 'cookie consent', 'privacy policy', 'AI Act', 'accessibility' or 'WCAG' for a site; requests to draft a privacy policy, cookie policy, DPIA, records of processing, or accessibility statement; reviewing a site 'before it goes live' or 'for EU users'. Also use proactively when generating a site that collects personal data (forms, accounts, newsletters, analytics, chat widgets) or uses an AI feature. Produces a sourced findings report and draft materials for human review; it is not a substitute for a lawyer or DPO and never asserts final legal certainty."
 license: Apache-2.0
 ---

@@ -1,6 +1,5 @@
 ---
 name: threejs-r3f
-disable-model-invocation: true
 description: "Build or fix React Three Fiber scenes, Drei helpers, Suspense loading, events, and React lifecycle integration."
 ---
 

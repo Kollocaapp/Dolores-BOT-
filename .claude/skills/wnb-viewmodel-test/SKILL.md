@@ -1,6 +1,5 @@
 ---
 name: wnb-viewmodel-test
-disable-model-invocation: true
 description: Use this skill when writing, reviewing, or refactoring a unit test for an Android ViewModel that follows the UDF contract (StateFlow<XxxState> + sealed XxxAction + onAction). Enforces the canonical test skeleton — @get:Rule MainDispatcherRule, TestDispatcherProvider(mainDispatcherRule.testDispatcher), factory function newViewModel(fake: FakeXxxRepository = FakeXxxRepository()), runTest { advanceUntilIdle() }, Truth assertions, Turbine for Flow/SharedFlow emissions, no Thread.sleep, no mocking of repository interfaces (use fakes). Triggers on "viewmodel test", "ViewModel unit test", "MainDispatcherRule", "TestDispatcherProvider", "runTest", "advanceUntilIdle", "Turbine", "fake repository", "test SharedFlow", "test one-shot event", "StandardTestDispatcher", "test coroutines", "Truth assertThat".
 ---
 

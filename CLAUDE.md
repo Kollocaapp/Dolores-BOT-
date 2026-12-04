@@ -90,8 +90,22 @@ cd infra && cp .env.example .env && docker compose up --build
 - Les audits de sécurité déjà faits sont consignés dans `docs/phases/` : les lire, ne pas les refaire.
 - Rapports courts : résultat d'abord, ce qui a été vérifié, ce qui ne l'a pas été.
 - Relire le diff (`git diff`) avant tout commit ; aucune migration ni action sur Supabase de production sans demande explicite.
-- Les compétences (skills) externes se référencent à la demande ; ne rien installer sans audit préalable.
 
-## Spécialistes à la demande
+## Skills : usage systématique
 
-Skills externes du projet (`.claude/skills/`, détail et licences dans `docs/skills.md`), invoqués par commande uniquement, un à la fois : `/vercel-react-best-practices`, `/web-design-guidelines`, `/webapp-testing`, `/eu-web-compliance`, `/legal-compliance-fr-eu`, `/threejs-r3f`, `/gsap-*` (8), `/wnb-*` (Android/Kotlin, 4). Les textes juridiques produits sont des brouillons à faire relire.
+À chaque session, avant de répondre à la première demande : charger `token-efficiency` (Skill tool), une seule fois par session.
+À chaque demande, charger **le** skill qui correspond le mieux à la tâche (un seul, le plus précis ; pas de cumul), avant d'agir. Si aucun ne correspond, ne rien charger.
+
+| Tâche | Skill |
+|---|---|
+| Performance React/Next.js du panel (`web/`) | `vercel-react-best-practices` |
+| Revue d'interface, accessibilité, UX | `web-design-guidelines` |
+| Test navigateur, Playwright | `webapp-testing` |
+| Audit RGPD / ePrivacy / AI Act / accessibilité UE | `eu-web-compliance` |
+| Rédaction de pages légales (brouillons à faire relire) | `legal-compliance-fr-eu` |
+| Scène 3D React Three Fiber | `threejs-r3f` |
+| Animation GSAP | `gsap-core`, puis `gsap-scrolltrigger`, `gsap-react`, `gsap-timeline`… seulement si le besoin le demande |
+| Android / Kotlin | `wnb-viewmodel-udf`, `wnb-viewmodel-test`, `wnb-compose-ui-test`, `wnb-compose-animation` |
+| Sécurité, RLS, base, architecture, revue | skills déjà présents du compte (`security-review`, `supabase`, `backend-design:*`, `engineering:*`) |
+
+Détail, sources et licences : `docs/skills.md`. Ne jamais installer un skill sans audit préalable.

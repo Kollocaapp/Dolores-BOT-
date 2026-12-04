@@ -1,10 +1,11 @@
 # Compétences externes installées (projet)
 
 Installées dans `.claude/skills/` le 4 décembre 2026, après audit (SKILL.md et scripts lus, aucun motif dangereux).
-Toutes sont **à la demande** : `disable-model-invocation: true` retire leur description du contexte et empêche l'activation automatique. Elles ne coûtent rien tant qu'on ne les appelle pas.
+Chargées par Claude selon la tâche (règle dans `CLAUDE.md`, « Skills : usage systématique ») : `token-efficiency` une fois par session, plus un skill spécialisé par demande. Seules leurs descriptions (~1,5 k tokens pour l'ensemble) restent en contexte ; le corps ne se charge qu'à l'appel. Elles restent invocables à la main par `/nom`.
 
 | Commande | Source (licence) | Usage | Corps chargé à l'appel |
 |---|---|---|---|
+| `/token-efficiency` | denfry/claude-skills (MIT) ; skill seul, **sans hooks** | Sobriété de contexte et de réponses (chargé à chaque session) | ~3,9 k tokens |
 | `/vercel-react-best-practices` | vercel-labs/agent-skills (MIT) | Performance React/Next.js du panel `web/`. `AGENTS.md` (108 Ko) : le chercher par `grep`, ne pas le lire en entier. | ~1,8 k tokens |
 | `/web-design-guidelines` | vercel-labs/agent-skills ; règles figées au commit `434b7f9`, SHA-256 vérifié | Revue UI : accessibilité, UX | ~0,5 k |
 | `/webapp-testing` | anthropics/skills (Apache-2.0, voir `LICENSE.txt`) | Playwright sur l'application locale. `scripts/with_server.py` lance une commande donnée par l'utilisateur (`shell=True`) : ne lui passer que des commandes du dépôt. | ~1 k |

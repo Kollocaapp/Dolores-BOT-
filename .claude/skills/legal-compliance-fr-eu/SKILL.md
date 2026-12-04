@@ -1,6 +1,5 @@
 ---
 name: legal-compliance-fr-eu
-disable-model-invocation: true
 description: Use when a French or EU website, SaaS, e-commerce, app — or a personal/non-professional blog or no-sales editorial site — needs its legally-required legal documents (mentions légales, CGV, CGU, politique de confidentialité RGPD, cookie/consent banner, droit de rétractation), or when auditing a site's legal compliance for France and the EU. B2C or B2B, professional or non-professional editor. Triggers include "mentions légales", "CGV", "RGPD/GDPR", "politique de confidentialité", "cookies CNIL", "droit de rétractation", "conformité légale", "page légale manquante", "blog perso", "site sans vente", payments/subscriptions on a French site, or a Merchant-of-Record (Lemon Squeezy, Paddle) setup.
 license: MIT
 ---
