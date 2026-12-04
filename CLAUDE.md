@@ -91,3 +91,7 @@ cd infra && cp .env.example .env && docker compose up --build
 - Rapports courts : résultat d'abord, ce qui a été vérifié, ce qui ne l'a pas été.
 - Relire le diff (`git diff`) avant tout commit ; aucune migration ni action sur Supabase de production sans demande explicite.
 - Les compétences (skills) externes se référencent à la demande ; ne rien installer sans audit préalable.
+
+## Spécialistes à la demande
+
+Skills externes du projet (`.claude/skills/`, détail et licences dans `docs/skills.md`), invoqués par commande uniquement, un à la fois : `/vercel-react-best-practices`, `/web-design-guidelines`, `/webapp-testing`, `/eu-web-compliance`, `/legal-compliance-fr-eu`, `/threejs-r3f`. Les textes juridiques produits sont des brouillons à faire relire.
