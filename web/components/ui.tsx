@@ -55,12 +55,12 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 }
 
 export function Loading() {
-  return <p className="text-sm text-neutral-400">Chargement…</p>;
+  return <p role="status" className="text-sm text-neutral-400">Chargement…</p>;
 }
 
 export function ErrorNote({ message }: { message: string }) {
   return (
-    <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{message}</p>
+    <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{message}</p>
   );
 }
 
@@ -84,7 +84,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
         <thead>
           <tr className="border-b border-white/10 text-xs text-neutral-400">
             {head.map((h) => (
-              <th key={h} className="py-2 pr-4 font-medium">
+              <th key={h} scope="col" className="py-2 pr-4 font-medium">
                 {h}
               </th>
             ))}

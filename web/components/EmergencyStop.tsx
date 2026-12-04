@@ -85,7 +85,7 @@ export function EmergencyStop() {
 
       {phase !== "idle" && typeof document !== "undefined"
         ? createPortal(
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Arrêt d'urgence">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/70 p-4 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label="Arrêt d'urgence">
           <div className="nx-in w-full max-w-sm rounded-3xl border border-white/10 bg-neutral-950 p-6 text-center shadow-2xl">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 text-red-400 ring-1 ring-red-500/40">
               <svg viewBox="0 0 16 16" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>

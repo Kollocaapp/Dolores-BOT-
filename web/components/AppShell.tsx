@@ -49,14 +49,18 @@ function Frame({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:pl-60">
+      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-emerald-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-black">
+        Aller au contenu
+      </a>
       {/* barre latérale (grands écrans) */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-white/10 bg-[#0a0a0a]/90 p-4 backdrop-blur-xl lg:flex">
         <Brand />
-        <nav className="mt-6 flex-1 space-y-0.5 overflow-y-auto">
+        <nav aria-label="Navigation principale" className="mt-6 flex-1 space-y-0.5 overflow-y-auto">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive(item.href) ? "page" : undefined}
               className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                 isActive(item.href) ? "bg-emerald-400/12 text-emerald-200 ring-1 ring-emerald-300/25" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
               }`}
@@ -79,7 +83,7 @@ function Frame({ children }: { children: ReactNode }) {
       </aside>
 
       {/* barre du haut (téléphone et tablette) */}
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-[#0a0a0a]/85 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-10 pt-[env(safe-area-inset-top)] border-b border-white/10 bg-[#0a0a0a]/85 backdrop-blur-xl lg:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <Brand />
           <div className="flex items-center gap-3">
@@ -89,12 +93,13 @@ function Frame({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
-        <nav className="overflow-x-auto px-4">
+        <nav aria-label="Navigation principale" className="overflow-x-auto px-4">
           <ul className="flex gap-1 pb-2 text-sm whitespace-nowrap">
             {NAV.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  aria-current={isActive(item.href) ? "page" : undefined}
                   className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 ${
                     isActive(item.href) ? "bg-emerald-400/15 text-emerald-200 ring-1 ring-emerald-300/30" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-200"
                   }`}
@@ -108,7 +113,7 @@ function Frame({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-[1800px] px-4 py-6 lg:px-8">{children}</main>
+      <main id="contenu" tabIndex={-1} className="focus:outline-none mx-auto max-w-[1800px] px-4 py-6 lg:px-8">{children}</main>
       <footer className="mx-auto max-w-[1800px] px-4 pb-8 text-xs text-neutral-500 lg:px-8">
         Fonds fictifs uniquement. Aucun ordre réel n&apos;est passé. Les performances simulées ne garantissent aucun résultat futur.
       </footer>

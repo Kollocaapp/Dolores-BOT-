@@ -63,7 +63,7 @@ def test_bollinger_achete_sous_la_bande_basse_et_vend_au_retour_a_la_moyenne():
 
 def test_toutes_les_variantes_ont_un_identifiant_unique_et_une_explication():
     ids = [v.id for v in VARIANTS]
-    assert len(ids) == len(set(ids)) == 26
+    assert len(ids) == len(set(ids)) == 29
     assert all(v.explanation and v.warmup > 0 for v in VARIANTS)
 
 

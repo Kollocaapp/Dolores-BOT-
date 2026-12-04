@@ -4,7 +4,7 @@ import type { AgentMessageRow, LabResult } from "./types";
 
 export type Tone = "ok" | "warn" | "alert" | "neutral";
 
-export const STRATEGY_FAMILIES = ["sma", "breakout", "rsi", "macd", "bollinger"];
+export const STRATEGY_FAMILIES = ["sma", "breakout", "rsi", "macd", "bollinger", "momentum"];
 
 export function strategyRows(rows: LabResult[], pair: string): LabResult[] {
   return rows

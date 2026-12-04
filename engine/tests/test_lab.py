@@ -151,3 +151,21 @@ def test_historique_complet_ne_retelecharge_que_les_heures_recentes():
     LabCycle(store, source, ["BTC/EUR"], PARAMS).run(end)
     for start, _ in source.calls:
         assert start >= candles[-1].open_time - timedelta(hours=10)
+
+
+def test_momentum_et_regime_ne_regardent_que_le_passe():
+    from decimal import Decimal as D
+
+    from nexus_engine.backtest.simulation import BUY, HOLD, SELL
+    from nexus_engine.backtest.strategies import Momentum, PriceAboveSma
+
+    up = [D(100 + i) for i in range(40)]
+    m = Momentum(up, lookback=10)
+    assert m.signal(5, False) == HOLD and m.signal(20, False) == BUY and m.signal(20, True) == HOLD
+    down = [D(200 - i) for i in range(40)]
+    assert Momentum(down, lookback=10).signal(20, True) == SELL
+    r = PriceAboveSma(up, period=10)
+    assert r.signal(3, False) == HOLD and r.signal(20, False) == BUY
+    assert PriceAboveSma(down, period=10).signal(20, True) == SELL
+    # le signal à l'index i ne change pas si l'avenir change
+    assert Momentum(up + [D(1)] * 5, lookback=10).signal(20, False) == BUY

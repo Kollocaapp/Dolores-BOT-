@@ -162,7 +162,7 @@ export type LabResult = {
   pair: string;
   variant: string;
   label: string;
-  family: "sma" | "breakout" | "rsi" | "macd" | "bollinger" | "reference";
+  family: "sma" | "breakout" | "rsi" | "macd" | "bollinger" | "momentum" | "reference";
   explanation: string;
   params: Record<string, unknown>;
   is_champion: boolean;
