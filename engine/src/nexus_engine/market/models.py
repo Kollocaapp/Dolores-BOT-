@@ -14,6 +14,10 @@ from decimal import Decimal
 SUPPORTED_PAIRS: dict[str, dict[str, str]] = {
     "BTC/EUR": {"coinbase": "BTC-EUR", "kraken": "XBTEUR", "coingecko": "bitcoin"},
     "ETH/EUR": {"coinbase": "ETH-EUR", "kraken": "ETHEUR", "coingecko": "ethereum"},
+    "SOL/EUR": {"coinbase": "SOL-EUR", "kraken": "SOLEUR", "coingecko": "solana"},
+    "XRP/EUR": {"coinbase": "XRP-EUR", "kraken": "XRPEUR", "coingecko": "ripple"},
+    "ADA/EUR": {"coinbase": "ADA-EUR", "kraken": "ADAEUR", "coingecko": "cardano"},
+    "LINK/EUR": {"coinbase": "LINK-EUR", "kraken": "LINKEUR", "coingecko": "chainlink"},
 }
 
 CANDLE_SOURCES = ("coinbase", "kraken")

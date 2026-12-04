@@ -80,3 +80,32 @@ cd infra && cp .env.example .env && docker compose up --build
 - Migrations SQL nommées `AAAAMMJJHHMMSS_description.sql`, jamais modifiées une fois appliquées.
 - Messages de commit en français, clairs et courts.
 - Langue de l'interface et de la documentation : français.
+
+## Méthode de travail (économie de contexte)
+
+- Chercher (`grep`/`glob`) avant de lire ; lire une plage de lignes plutôt qu'un fichier entier.
+- Ne pas relire un fichier après une édition réussie ; ne pas relancer un test ou un audit déjà passé sans changement.
+- Regrouper les appels indépendants dans un même tour ; filtrer les sorties longues (`head`, `grep`).
+- Un seul sous-agent à la fois, seulement pour sortir un gros volume de données du contexte. Jamais d'équipe d'agents lancée automatiquement.
+- Les audits de sécurité déjà faits sont consignés dans `docs/phases/` : les lire, ne pas les refaire.
+- Rapports courts : résultat d'abord, ce qui a été vérifié, ce qui ne l'a pas été.
+- Relire le diff (`git diff`) avant tout commit ; aucune migration ni action sur Supabase de production sans demande explicite.
+
+## Skills : usage systématique
+
+À chaque session, avant de répondre à la première demande : charger `token-efficiency` (Skill tool), une seule fois par session.
+À chaque demande, charger **le** skill qui correspond le mieux à la tâche (un seul, le plus précis ; pas de cumul), avant d'agir. Si aucun ne correspond, ne rien charger.
+
+| Tâche | Skill |
+|---|---|
+| Performance React/Next.js du panel (`web/`) | `vercel-react-best-practices` |
+| Revue d'interface, accessibilité, UX | `web-design-guidelines` |
+| Test navigateur, Playwright | `webapp-testing` |
+| Audit RGPD / ePrivacy / AI Act / accessibilité UE | `eu-web-compliance` |
+| Rédaction de pages légales (brouillons à faire relire) | `legal-compliance-fr-eu` |
+| Scène 3D React Three Fiber | `threejs-r3f` |
+| Animation GSAP | `gsap-core`, puis `gsap-scrolltrigger`, `gsap-react`, `gsap-timeline`… seulement si le besoin le demande |
+| Android / Kotlin | `wnb-viewmodel-udf`, `wnb-viewmodel-test`, `wnb-compose-ui-test`, `wnb-compose-animation` |
+| Sécurité, RLS, base, architecture, revue | skills déjà présents du compte (`security-review`, `supabase`, `backend-design:*`, `engineering:*`) |
+
+Détail, sources et licences : `docs/skills.md`. Ne jamais installer un skill sans audit préalable.

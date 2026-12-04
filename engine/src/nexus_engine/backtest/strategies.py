@@ -47,6 +47,52 @@ class SmaCrossover:
         )
 
 
+class Momentum:
+    """Momentum de série temporelle : en position tant que la clôture est au-dessus de celle
+    d'il y a `lookback` heures (rendement positif), hors position sinon."""
+
+    name = "momentum"
+
+    def __init__(self, closes: Sequence[Decimal], lookback: int = 720) -> None:
+        if lookback < 2:
+            raise ValueError("lookback >= 2")
+        self.closes, self.lookback = list(closes), lookback
+
+    def signal(self, index: int, in_position: bool) -> str:
+        if index < self.lookback:
+            return HOLD
+        rising = self.closes[index] > self.closes[index - self.lookback]
+        if rising and not in_position:
+            return BUY
+        if not rising and in_position:
+            return SELL
+        return HOLD
+
+
+class PriceAboveSma:
+    """Filtre de régime : en position tant que la clôture est au-dessus de sa moyenne de
+    `period` heures, hors position sinon."""
+
+    name = "price_above_sma"
+
+    def __init__(self, closes: Sequence[Decimal], period: int = 1440) -> None:
+        if period < 2:
+            raise ValueError("period >= 2")
+        self.closes, self.period = list(closes), period
+        self.avg = _sma(closes, period)
+
+    def signal(self, index: int, in_position: bool) -> str:
+        avg = self.avg[index]
+        if avg is None:
+            return HOLD
+        above = self.closes[index] > avg
+        if above and not in_position:
+            return BUY
+        if not above and in_position:
+            return SELL
+        return HOLD
+
+
 class DonchianBreakout:
     """Cassure de plage : achat si la clôture dépasse le plus haut des `entry` heures précédentes,
     vente si elle passe sous le plus bas des `exit_` heures précédentes."""

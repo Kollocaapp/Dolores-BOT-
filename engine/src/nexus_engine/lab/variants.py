@@ -13,6 +13,8 @@ from nexus_engine.backtest.strategies import (
     ChandelierExit,
     DonchianBreakout,
     MacdCrossover,
+    Momentum,
+    PriceAboveSma,
     RsiReversion,
     SmaCrossover,
     TrendEnsemble,
@@ -261,6 +263,41 @@ VARIANTS: tuple[Variant, ...] = (
         explanation="RSI plus rapide : réagit plus vite, avec davantage de faux signaux.",
         build=lambda closes: RsiReversion(closes, period=7, low=25, high=75),
         warmup=9,
+    ),
+    # Momentum et régime (4 décembre 2026), figées AVANT toute lecture de leurs résultats.
+    # Aucun paramètre n'a été ajusté : 30 jours, 90 jours et 60 jours sont des durées rondes.
+    Variant(
+        id="momentum_30j",
+        label="Momentum 30 jours",
+        family="momentum",
+        params={"lookback_h": 720},
+        explanation=(
+            "En position tant que le prix est plus haut qu'il y a 30 jours ; hors position "
+            "sinon. Ne parie jamais contre la tendance du mois."
+        ),
+        build=lambda closes: Momentum(closes, lookback=720),
+        warmup=722,
+    ),
+    Variant(
+        id="momentum_90j",
+        label="Momentum 90 jours",
+        family="momentum",
+        params={"lookback_h": 2160},
+        explanation="Même idée sur 90 jours : peu d'ordres, donc peu de frais.",
+        build=lambda closes: Momentum(closes, lookback=2160),
+        warmup=2162,
+    ),
+    Variant(
+        id="regime_60j",
+        label="Régime : prix au-dessus de sa moyenne de 60 jours",
+        family="momentum",
+        params={"period_h": 1440},
+        explanation=(
+            "En position tant que le prix est au-dessus de sa moyenne de 60 jours : reste "
+            "hors du marché quand la tendance de fond est baissière."
+        ),
+        build=lambda closes: PriceAboveSma(closes, period=1440),
+        warmup=1442,
     ),
 )
 

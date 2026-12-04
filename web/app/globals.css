@@ -67,3 +67,13 @@ body {
 .dk .dk-card:hover .dk-bg,
 .dk .dk-card:focus-visible .dk-bg { stroke-opacity: 0.7; }
 .dk .dk-card:focus { outline: none; }
+
+/* Accessibilité et toucher (revue web-design-guidelines, 4 décembre 2026). */
+:where(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--nx-green);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+a, button, summary, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: rgba(52, 211, 153, 0.15); }
+h1, h2, h3 { text-wrap: balance; scroll-margin-top: 5rem; }
+@media (pointer: fine) { html { overscroll-behavior: none; } }

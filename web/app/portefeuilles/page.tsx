@@ -16,7 +16,7 @@ import {
   summarize,
 } from "@/lib/views";
 
-const PAIRS = ["BTC/EUR", "ETH/EUR"];
+import { PAIRS } from "@/lib/pairs";
 
 async function load() {
   const [portfolios, snapshots, open, closed, ...minutes] = await Promise.all([

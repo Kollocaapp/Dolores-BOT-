@@ -1,7 +1,9 @@
+import { PAIRS, productOf } from "./pairs";
+
 // Cours en direct (Coinbase, WebSocket public). Affichage seulement : le robot n'en dépend pas.
 
 export const TICKER_URL = "wss://ws-feed.exchange.coinbase.com";
-export const TICKER_PRODUCTS = ["BTC-EUR", "ETH-EUR"] as const;
+export const TICKER_PRODUCTS: readonly string[] = PAIRS.map(productOf);
 
 export type LiveTick = { product: string; price: number; time: string; open24h: number | null };
 

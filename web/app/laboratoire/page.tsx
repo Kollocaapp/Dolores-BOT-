@@ -26,7 +26,7 @@ const fr = (v: number, d: number) => v.toLocaleString("fr-FR", { minimumFraction
 
 const REGIME_LABELS = { hausse: "Marché en hausse", baisse: "Marché en baisse", plat: "Marché plat" } as const;
 
-const PAIRS = ["BTC/EUR", "ETH/EUR"];
+import { PAIRS } from "@/lib/pairs";
 
 async function load() {
   const [results, info, messages] = await Promise.all([fetchLabResults(), fetchSystemInfo(), fetchAgentMessages(60)]);

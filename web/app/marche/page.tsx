@@ -2,10 +2,9 @@
 
 import { Badge, Card, ErrorNote, LineChart, Loading, PageHeader, SourceNote, Stat } from "@/components/ui";
 import { PRICE_SOURCE, fetchCandles } from "@/lib/data";
+import { PAIRS } from "@/lib/pairs";
 import { useData } from "@/lib/useData";
 import { closeTime, formatAge, formatPct, formatPrice, formatUtc, priceFreshness } from "@/lib/views";
-
-const PAIRS = ["BTC/EUR", "ETH/EUR"];
 const HOURS = 72;
 
 async function load() {
