@@ -1,4 +1,4 @@
-// Paires affichées par le panel. Même liste que NEXUS_PAIRS du moteur (3 maximum en V1).
+// Paires affichées par le panel. Même liste que NEXUS_PAIRS du moteur (6 maximum).
 // Réglable par NEXT_PUBLIC_NEXUS_PAIRS (ex. « BTC/EUR,ETH/EUR,SOL/EUR ») ; valeurs par défaut inchangées.
 
 export const KNOWN_PAIRS = ["BTC/EUR", "ETH/EUR", "SOL/EUR", "XRP/EUR", "ADA/EUR", "LINK/EUR"] as const;
@@ -9,7 +9,7 @@ export function parsePairs(raw: string | undefined): string[] {
     .split(",")
     .map((p) => p.trim().toUpperCase())
     .filter((p, i, all) => (KNOWN_PAIRS as readonly string[]).includes(p) && all.indexOf(p) === i)
-    .slice(0, 3);
+    .slice(0, 6);
   return list.length > 0 ? list : DEFAULT_PAIRS;
 }
 

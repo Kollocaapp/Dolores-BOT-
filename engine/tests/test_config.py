@@ -133,11 +133,10 @@ def test_filtre_de_tendance_configure():
         Settings.from_env({**VALID, "NEXUS_SMA_TREND": "40"})
 
 
-def test_nouvelles_paires_prises_en_charge_dans_la_limite_de_trois():
-    from nexus_engine.config import _parse_pairs
+def test_nouvelles_paires_prises_en_charge_dans_la_limite():
+    from nexus_engine.config import MAX_PAIRS, _parse_pairs
 
     assert _parse_pairs("BTC/EUR,ETH/EUR,SOL/EUR") == ("BTC/EUR", "ETH/EUR", "SOL/EUR")
     for pair in ("XRP/EUR", "ADA/EUR", "LINK/EUR"):
         assert _parse_pairs(pair) == (pair,)
-    with pytest.raises(ConfigError):
-        _parse_pairs("BTC/EUR,ETH/EUR,SOL/EUR,XRP/EUR")
+    assert len(_parse_pairs("BTC/EUR,ETH/EUR,SOL/EUR,XRP/EUR,ADA/EUR,LINK/EUR")) == MAX_PAIRS

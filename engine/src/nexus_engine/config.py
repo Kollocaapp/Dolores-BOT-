@@ -18,7 +18,7 @@ ENVIRONMENTS = ("local", "test", "production")
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MIN_ITERATION_SECONDS = 10
 MAX_ITERATION_SECONDS = 3600
-MAX_PAIRS = 3
+MAX_PAIRS = 6
 DEFAULT_PAIRS = ("BTC/EUR", "ETH/EUR")
 DEFAULT_PORTFOLIOS = ("utilisateur-1",)
 MAX_PORTFOLIOS = 5
@@ -213,7 +213,7 @@ def _parse_pairs(raw: str) -> tuple[str, ...]:
     if not pairs:
         raise ConfigError("NEXUS_PAIRS doit contenir au moins une paire")
     if len(pairs) > MAX_PAIRS:
-        raise ConfigError(f"NEXUS_PAIRS : {MAX_PAIRS} paires maximum en V1")
+        raise ConfigError(f"NEXUS_PAIRS : {MAX_PAIRS} paires maximum")
     unknown = [p for p in pairs if p not in SUPPORTED_PAIRS]
     if unknown:
         raise ConfigError(

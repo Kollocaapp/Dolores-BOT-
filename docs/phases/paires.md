@@ -2,6 +2,14 @@
 
 Prise en charge de **SOL/EUR, XRP/EUR, ADA/EUR, LINK/EUR** en plus de BTC/EUR et ETH/EUR. Symboles vérifiés en ligne le 4 décembre : Coinbase `SOL-EUR`, `XRP-EUR`, `ADA-EUR`, `LINK-EUR` (statut online) ; Kraken `SOLEUR`, `XRPEUR`, `ADAEUR`, `LINKEUR` (online) ; CoinGecko `solana`, `ripple`, `cardano`, `chainlink` (non vérifiés, prix de référence seulement).
 
-- **Rien n'est activé** : `NEXUS_PAIRS` reste `BTC/EUR,ETH/EUR`. Le cahier (D2) limite la V1 à 3 paires : une seule paire de plus est donc possible tant que cette limite n'est pas levée par décision explicite.
+- **Rien n'est activé** : `NEXUS_PAIRS` reste `BTC/EUR,ETH/EUR`. Limite portée de 3 à 6 paires sur décision d'Andreas (4 décembre 2026, « oublie le cahier »).
 - **Activer une 3e paire** : `NEXUS_PAIRS=BTC/EUR,ETH/EUR,SOL/EUR` côté moteur, `NEXT_PUBLIC_NEXUS_PAIRS` identique côté panel (Vercel), puis `nexus-engine backfill --pair SOL/EUR --interval 3600 --days 90` et un backtest avant de s'y fier. Volume de base : environ +2 900 lignes par jour par paire (quota Supabase gratuit à surveiller).
 - Aucun paramètre de stratégie modifié ; aucune garantie de résultat.
+
+## Sécurité (4 décembre 2026)
+- `npm audit` : 2 failles (postcss <= 8.5.22, tirée par Next) corrigées par `overrides` postcss 8.5.34 ; 0 faille restante, tests et construction inchangés.
+- En-têtes du panel : ajout de HSTS et de `Cross-Origin-Opener-Policy`. Pas de CSP stricte : elle demande un test navigateur complet (Supabase, WebSocket Coinbase).
+- Conseiller Supabase : restent `app_role()` / `own_portfolio()` (acceptés, `securite-comptes.md`) et la protection des mots de passe compromis, à activer dans le tableau de bord Supabase.
+
+## Constat du laboratoire (4 décembre 2026, 28 méthodes)
+Sur les 90 derniers jours jamais vus, acheter et garder perd environ 10 % (BTC et ETH), le hasard environ 2 %, et le champion actuel (moyennes 20/50) 2,6 % (BTC) et 3,4 % (ETH), donc pire que le hasard. Seules les méthodes Turtle sont positives sur BTC, avec 1 ou 2 ordres seulement et 3 jours d'essai en avant : preuve insuffisante. Aucun changement de décision du robot tant qu'une méthode n'a pas tenu l'essai en avant (14 jours minimum).
