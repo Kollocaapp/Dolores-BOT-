@@ -11,6 +11,8 @@ Toutes sont **à la demande** : `disable-model-invocation: true` retire leur des
 | `/eu-web-compliance` | gricyk/claude-skill-eu-web-compliance (Apache-2.0) | Audit du code : RGPD, ePrivacy, AI Act, DSA, accessibilité. `scripts/scan.py` lit seulement les fichiers, sans réseau. | ~3 k |
 | `/legal-compliance-fr-eu` | Stachboo/legal-compliance-fr-eu-skill (MIT) | Brouillons : mentions légales, CGU/CGV, confidentialité, cookies, rétractation | ~2,3 k |
 | `/threejs-r3f` | cesartevisual/threejs-skills (MIT) | React Three Fiber, pour de futurs sites 3D | ~0,6 k |
+| `/gsap-core`, `/gsap-timeline`, `/gsap-scrolltrigger`, `/gsap-react`, `/gsap-performance`, `/gsap-plugins`, `/gsap-utils`, `/gsap-frameworks` | greensock/gsap-skills, officiel GreenSock (MIT) | Animations GSAP : API, timelines, ScrollTrigger, React (`useGSAP`), performance, plugins | 1 à 5 k chacun (`gsap-plugins` et `gsap-scrolltrigger` ~5 k) |
+| `/wnb-viewmodel-udf`, `/wnb-viewmodel-test`, `/wnb-compose-ui-test`, `/wnb-compose-animation` | wenubey/claude-android-skills (MIT, v0.1.0 juil. 2026) | Android/Kotlin : ViewModel à flux unidirectionnel, tests ViewModel et UI Compose, animations Compose | ~2 k chacun |
 
 **Les textes juridiques sont des brouillons, pas un avis juridique** : à faire relire par un juriste avant publication.
 
@@ -21,6 +23,8 @@ Toutes sont **à la demande** : `disable-model-invocation: true` retire leur des
 - Conformité RGPD / AI Act / accessibilité UE → `/eu-web-compliance`
 - Rédaction de pages légales → `/legal-compliance-fr-eu`
 - Scène 3D → `/threejs-r3f`
+- Animation web GSAP → `/gsap-core` (puis `/gsap-scrolltrigger`, `/gsap-react`… selon le besoin)
+- Android/Kotlin → `/wnb-viewmodel-udf`, `/wnb-compose-ui-test`… (conventions imposées : un seul `StateFlow`, `onAction()`). Pas d'application Android dans NEXUS aujourd'hui. `wnb-koin-feature-module` non installé (impose Koin).
 - Sécurité du code et RLS : outils déjà présents (`security-review`, `supabase`), pas de doublon installé.
 
 ## Refusés (audit du 4 décembre 2026)

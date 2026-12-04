@@ -94,4 +94,4 @@ cd infra && cp .env.example .env && docker compose up --build
 
 ## Spécialistes à la demande
 
-Skills externes du projet (`.claude/skills/`, détail et licences dans `docs/skills.md`), invoqués par commande uniquement, un à la fois : `/vercel-react-best-practices`, `/web-design-guidelines`, `/webapp-testing`, `/eu-web-compliance`, `/legal-compliance-fr-eu`, `/threejs-r3f`. Les textes juridiques produits sont des brouillons à faire relire.
+Skills externes du projet (`.claude/skills/`, détail et licences dans `docs/skills.md`), invoqués par commande uniquement, un à la fois : `/vercel-react-best-practices`, `/web-design-guidelines`, `/webapp-testing`, `/eu-web-compliance`, `/legal-compliance-fr-eu`, `/threejs-r3f`, `/gsap-*` (8), `/wnb-*` (Android/Kotlin, 4). Les textes juridiques produits sont des brouillons à faire relire.
