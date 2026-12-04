@@ -55,12 +55,12 @@ class PostgresPortfolioStore(PostgresStore):
     # --- lectures ---------------------------------------------------------------------------
 
     def load_portfolios(self) -> list[Portfolio]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(_PORTFOLIO_SELECT + " order by id")
             return [_portfolio(row) for row in cur.fetchall()]
 
     def get_portfolio(self, portfolio_id: str) -> Portfolio:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(_PORTFOLIO_SELECT + " where id = %s", (portfolio_id,))
             row = cur.fetchone()
         if row is None:
@@ -77,12 +77,12 @@ class PostgresPortfolioStore(PostgresStore):
         if open_only:
             clauses.append("status = 'open'")
         where = f" where {' and '.join(clauses)}" if clauses else ""
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(_POSITION_SELECT + where + " order by id", params)
             return [_position(row) for row in cur.fetchall()]
 
     def load_pending_orders(self, portfolio_id: str) -> list[Order]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select order_key, portfolio_id, pair, side, decided_at, execute_at, reason "
                 "from public.orders where portfolio_id = %s and status = 'pending' "
@@ -103,19 +103,19 @@ class PostgresPortfolioStore(PostgresStore):
             ]
 
     def order_exists(self, order_key: str) -> bool:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute("select 1 from public.orders where order_key = %s", (order_key,))
             return cur.fetchone() is not None
 
     def load_minutes(self, source: str, pair: str, start: datetime, end: datetime) -> list[Candle]:
-        with self._connect() as conn:
+        with self._read() as conn:
             return load_candles(conn, source, pair, 60, start, end)
 
     # --- écritures ----------------------------------------------------------------------------
 
     def price_at(self, source: str, pair: str, at: datetime) -> Decimal | None:
         """Clôture de la dernière minute ouverte au plus tard à « at »."""
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select close from public.candles where source = %s and pair = %s "
                 "and interval_s = 60 and open_time <= %s order by open_time desc limit 1",

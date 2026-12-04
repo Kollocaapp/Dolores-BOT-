@@ -20,11 +20,11 @@ class LabStoreMixin:
     """Méthodes ajoutées au stockage du moteur (nécessite _connect)."""
 
     def lab_candles(self, pair: str, start: datetime, end: datetime) -> list[Candle]:
-        with self._connect() as conn:  # type: ignore[attr-defined]
+        with self._read() as conn:  # type: ignore[attr-defined]
             return load_candles(conn, HOURLY_SOURCE, pair, HOURLY, start, end)
 
     def lab_latest_hour(self, pair: str) -> datetime | None:
-        with self._connect() as conn, conn.cursor() as cur:  # type: ignore[attr-defined]
+        with self._read() as conn, conn.cursor() as cur:  # type: ignore[attr-defined]
             cur.execute(
                 "select max(open_time) from public.candles "
                 "where source = %s and pair = %s and interval_s = %s",
@@ -34,7 +34,7 @@ class LabStoreMixin:
         return row[0] if row else None
 
     def lab_info(self, key: str) -> str | None:
-        with self._connect() as conn, conn.cursor() as cur:  # type: ignore[attr-defined]
+        with self._read() as conn, conn.cursor() as cur:  # type: ignore[attr-defined]
             cur.execute("select value from public.system_info where key = %s", (key,))
             row = cur.fetchone()
         return row[0] if row else None

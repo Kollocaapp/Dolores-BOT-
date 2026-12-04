@@ -16,21 +16,21 @@ import {
   fetchQualityEvents,
   fetchSystemInfo,
 } from "./data";
+import { cached } from "./poller";
 import { latestTrace } from "./trace";
 import type { Candle } from "./types";
 
 export const PAIRS = ["BTC/EUR", "ETH/EUR"];
 
-/** Bougies horaires : rechargées au plus une fois par minute (elles ne bougent pas plus vite). */
-let hourlyCache: { at: number; data: Candle[][] } | null = null;
+/**
+ * Données qui changent au plus une fois par heure (bougies horaires, laboratoire, dernier
+ * backtest) : relues au plus une fois par minute au lieu de toutes les 5 s. Une nouvelle valeur
+ * apparaît donc au plus 60 s après son écriture ; les valeurs elles-mêmes sont inchangées.
+ */
 const HOURLY_TTL_MS = 60_000;
-
-async function hourlyHistory(): Promise<Candle[][]> {
-  if (hourlyCache && Date.now() - hourlyCache.at < HOURLY_TTL_MS) return hourlyCache.data;
-  const data = await Promise.all(PAIRS.map((pair) => fetchCandles(pair, 3600, 400)));
-  hourlyCache = { at: Date.now(), data };
-  return data;
-}
+const hourlyHistory = cached((): Promise<Candle[][]> => Promise.all(PAIRS.map((pair) => fetchCandles(pair, 3600, 400))), HOURLY_TTL_MS);
+const labResults = cached(fetchLabResults, HOURLY_TTL_MS);
+const latestBacktest = cached(fetchLatestBacktest, HOURLY_TTL_MS);
 
 export async function loadControlRoom() {
   const [portfolios, history, heartbeat, journal, backtest, messages, info, lab, traceRows, positions, orders, alerts, quality, hourlyRows, ...prices] =
@@ -39,10 +39,10 @@ export async function loadControlRoom() {
       fetchEquityHistory(),
       fetchHeartbeat(),
       fetchJournal(8),
-      fetchLatestBacktest(),
+      latestBacktest(),
       fetchAgentMessages(),
       fetchSystemInfo(),
-      fetchLabResults(),
+      labResults(),
       fetchLiveTrace(),
       fetchPositions("open", 20),
       fetchOrders(30),

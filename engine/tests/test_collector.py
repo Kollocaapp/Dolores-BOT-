@@ -1,5 +1,9 @@
+import threading
+import time
 from datetime import timedelta
 from decimal import Decimal
+
+import pytest
 
 from factories import T0, candle
 from nexus_engine.market.collector import Collector, backfill
@@ -49,6 +53,13 @@ class FakeStore:
     def record_issues(self, issues):
         self.issues.extend(issues)
         return len(issues)
+
+    def save_collection(self, batches, issues):
+        self.saves = getattr(self, "saves", 0) + 1
+        counts = {key: self.insert_candles(batch) for key, batch in batches.items()}
+        if issues:
+            self.record_issues(issues)
+        return counts
 
 
 def minute_candles(source, closes, pair="BTC/EUR"):
@@ -186,3 +197,119 @@ def test_backfill_uses_windows_and_is_idempotent():
         source, store, "BTC/EUR", 3600, T0, end, sleep=pauses.append, clock=lambda: end
     )
     assert again == 0
+
+
+# --- collecte en parallèle, écriture unique (mêmes résultats qu'en séquentiel) ----------------
+
+
+class SlowSource(FakeSource):
+    """Source qui attend avant de répondre et mesure les appels simultanés."""
+
+    def __init__(self, name, candles, delay, tracker):
+        super().__init__(name, candles)
+        self.delay, self.tracker = delay, tracker
+        self.active = self.max_active = 0
+        self.lock = threading.Lock()
+
+    def fetch_candles(self, pair, interval_s, start, end):
+        with self.lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+        self.tracker.enter()
+        try:
+            time.sleep(self.delay)
+            return super().fetch_candles(pair, interval_s, start, end)
+        finally:
+            self.tracker.leave()
+            with self.lock:
+                self.active -= 1
+
+
+class Tracker:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.active = self.max_active = 0
+
+    def enter(self):
+        with self.lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+
+    def leave(self):
+        with self.lock:
+            self.active -= 1
+
+
+PAIRS = ["BTC/EUR", "ETH/EUR"]
+
+
+def two_pair_candles(source):
+    return minute_candles(source, [100] * 11) + minute_candles(source, [50] * 11, pair="ETH/EUR")
+
+
+def test_sources_are_fetched_in_parallel_but_one_request_at_a_time_per_source():
+    tracker = Tracker()
+    sources = [
+        SlowSource(name, two_pair_candles(name), 0.1, tracker) for name in ("coinbase", "kraken")
+    ]
+    collector = Collector(sources, FakeStore(), PAIRS, clock=lambda: NOW, interval_s=60)
+    started = time.monotonic()
+    report = collector.collect_once()
+    elapsed = time.monotonic() - started
+
+    assert tracker.max_active == 2  # les deux sources en même temps
+    assert all(s.max_active == 1 for s in sources)  # jamais deux appels à la même source
+    assert [c[0] for c in sources[0].calls] == PAIRS  # paires dans l'ordre, comme avant
+    assert elapsed < 0.35  # séquentiel : 4 x 0,1 s
+    assert report.inserted == {
+        "coinbase:BTC/EUR": 10,
+        "kraken:BTC/EUR": 10,
+        "coinbase:ETH/EUR": 10,
+        "kraken:ETH/EUR": 10,
+    }
+
+
+def test_collection_is_written_once_with_issues_in_original_order():
+    store = FakeStore()
+    sources = [
+        FakeSource("coinbase", error="HTTP 503"),
+        FakeSource("kraken", minute_candles("kraken", [100] * 5)),  # en retard
+    ]
+    collector = Collector(
+        sources,
+        store,
+        PAIRS,
+        reference=FakeReference(error="HTTP 429"),
+        clock=lambda: NOW,
+        interval_s=60,
+    )
+    report = collector.collect_once()
+    assert store.saves == 1
+    # Ordre d'origine : paire par paire, source par source, puis la référence.
+    assert [(i.kind, i.source, i.pair) for i in store.issues] == [
+        ("source_error", "coinbase", "BTC/EUR"),
+        ("stale", "kraken", "BTC/EUR"),
+        ("source_error", "coinbase", "ETH/EUR"),
+        ("stale", "kraken", "ETH/EUR"),
+        ("source_error", "coingecko", None),
+    ]
+    assert report.issues == store.issues
+    assert report.inserted == {"kraken:BTC/EUR": 5, "kraken:ETH/EUR": 0}
+
+
+def test_unexpected_source_failure_propagates_and_writes_nothing():
+    class Broken(FakeSource):
+        def fetch_candles(self, pair, interval_s, start, end):
+            raise RuntimeError("bug")
+
+    store = FakeStore()
+    collector = Collector(
+        [FakeSource("coinbase", minute_candles("coinbase", [100] * 11)), Broken("kraken")],
+        store,
+        ["BTC/EUR"],
+        clock=lambda: NOW,
+        interval_s=60,
+    )
+    with pytest.raises(RuntimeError):
+        collector.collect_once()
+    assert store.rows == {} and store.issues == []  # relu sans perte à l'itération suivante

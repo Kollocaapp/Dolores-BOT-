@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { startPolling } from "./poller";
 
 export type DataState<T> = {
   data: T | undefined;
@@ -31,11 +32,11 @@ export function useData<T>(loader: () => Promise<T>, refreshMs = 30_000): DataSt
         if (alive) setState((s) => ({ ...s, error: message, loading: false }));
       }
     };
-    void run();
-    const timer = setInterval(() => void run(), refreshMs);
+    // En pause quand l'onglet est caché, rechargé dès qu'il redevient visible.
+    const stop = startPolling(run, refreshMs);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [refreshMs]);
 

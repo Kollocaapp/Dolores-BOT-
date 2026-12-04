@@ -67,6 +67,14 @@ class FakeStore:
         self.issues.extend(issues)
         return len(issues)
 
+    def save_collection(
+        self, batches: dict[str, Sequence[Candle]], issues: Sequence[Any]
+    ) -> dict[str, int]:
+        counts = {key: self.insert_candles(batch) for key, batch in batches.items()}
+        if issues:
+            self.record_issues(issues)
+        return counts
+
     # --- lectures du trader -------------------------------------------------------------
 
     def load_portfolios(self) -> list[Portfolio]:

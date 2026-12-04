@@ -21,7 +21,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
     # --- état du moteur ---------------------------------------------------------------------
 
     def get_engine_state(self) -> tuple[str, str | None]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select key, value from public.system_info where key in (%s, %s)",
                 (STATE_KEY, REASON_KEY),
@@ -117,7 +117,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
     # --- commandes ----------------------------------------------------------------------------
 
     def load_pending_commands(self) -> list[Command]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select id, command, portfolio_id, created_by from public.commands "
                 "where status = 'pending' order by created_at, id"
@@ -150,7 +150,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
         return int(row[0])
 
     def command_status(self, command_id: int) -> tuple[str, str | None]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute("select status, result from public.commands where id = %s", (command_id,))
             row = cur.fetchone()
         return (row[0], row[1]) if row else ("absent", None)
@@ -158,7 +158,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
     # --- abonnements push ---------------------------------------------------------------------
 
     def load_push_subscriptions(self) -> list[PushSubscription]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute("select endpoint, p256dh, auth from public.push_subscriptions order by id")
             return [PushSubscription(*row) for row in cur.fetchall()]
 
@@ -169,7 +169,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
     # --- rapport de validation -----------------------------------------------------------------
 
     def snapshot_minutes(self, since: datetime) -> list[datetime]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select date_trunc('minute', at) from public.equity_snapshots "
                 "where at >= %s group by 1 order by 1",
@@ -179,7 +179,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
 
     def live_candle_lags(self, since: datetime) -> list[float]:
         """Délai entre la fin d'une minute et son enregistrement (bougies reçues en direct)."""
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select extract(epoch from fetched_at - (open_time + interval '60 seconds')) "
                 "from public.candles where source = 'coinbase' and interval_s = 60 "
@@ -191,12 +191,12 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
             return [float(row[0]) for row in cur.fetchall()]
 
     def total_orders(self) -> int:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute("select count(*) from public.orders")
             return int(cur.fetchone()[0])
 
     def orders_without_explanation(self) -> int:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select count(*) from public.orders o where not exists ("
                 "select 1 from public.journal j where j.detail ->> 'order_key' = o.order_key)"
@@ -204,7 +204,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
             return int(cur.fetchone()[0])
 
     def inconsistent_backtests(self) -> int:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select count(*) from (select 1 from public.backtest_runs "
                 "group by data_hash, params having count(distinct result_hash) > 1) t"
@@ -222,7 +222,7 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
             )
 
     def recent_alert(self, source: str, within_s: int) -> bool:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select 1 from public.alerts where source = %s "
                 "and occurred_at > now() - make_interval(secs => %s) limit 1",
@@ -235,30 +235,33 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
     def latest_minute_times(
         self, sources: Sequence[str], pairs: Sequence[str]
     ) -> dict[tuple[str, str], datetime | None]:
-        with self._connect() as conn, conn.cursor() as cur:
+        # Une sous-requête par série : max(open_time) sur la clé primaire (source, pair,
+        # interval_s, open_time) se lit en une seule entrée d'index, quelle que soit la taille
+        # de la table. Un « group by » sur toute la table relirait chaque minute stockée.
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
-                "select source, pair, max(open_time) from public.candles "
-                "where interval_s = 60 and source = any(%s) and pair = any(%s) "
-                "group by source, pair",
+                "select s.source, p.pair, (select max(c.open_time) from public.candles c "
+                "where c.source = s.source and c.pair = p.pair and c.interval_s = 60) "
+                "from unnest(%s::text[]) as s(source) cross join unnest(%s::text[]) as p(pair)",
                 (list(sources), list(pairs)),
             )
             found = {(r[0], r[1]): r[2] for r in cur.fetchall()}
         return {(s, p): found.get((s, p)) for s in sources for p in pairs}
 
     def get_heartbeat(self) -> datetime | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute("select last_seen from public.heartbeats where engine_id = 'nexus-engine'")
             row = cur.fetchone()
         return row[0] if row else None
 
     def max_audit_id(self) -> int:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute("select coalesce(max(id), 0) from public.audit_log")
             row = cur.fetchone()
         return int(row[0]) if row else 0
 
     def load_audit_since(self, last_id: int) -> list[tuple[int, str, dict[str, Any]]]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._read() as conn, conn.cursor() as cur:
             cur.execute(
                 "select id, coalesce(target::text, ''), detail from public.audit_log "
                 "where id > %s order by id",

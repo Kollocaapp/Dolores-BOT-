@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AgentDesk } from "@/components/AgentDesk";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { Clock } from "@/components/Clock";
@@ -70,16 +70,68 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   const { ticks } = useLiveTicker();
 
   const status = engineStatus(data.heartbeat, now);
-  const control = engineState(data.info);
+
+  // Tout ce qui ne dépend que des données est calculé une fois par chargement (toutes les 5 s),
+  // et non à chaque rendu : l'horloge (1 s) et les cours en direct (plusieurs par seconde) font
+  // re-rendre ce composant sans rien changer à ces chiffres.
+  const derived = useMemo(() => {
+    const control = engineState(data.info);
+    const limit = paramNumber(data.info, "param.daily_loss_pct", 5);
+    const portfolio = data.portfolios[0];
+    const latest = latestSnapshots([...data.history].reverse());
+    const summary = portfolio ? summarize(portfolio, latest.get(portfolio.id)) : null;
+    const equity = summary?.equity ?? null;
+    const loss = portfolio ? dailyLoss(portfolio, equity, limit) : null;
+    const pending = pendingOrders(data.orders);
+    const history = portfolio ? data.history.filter((h) => h.portfolio_id === portfolio.id) : [];
+    const ctx: DeskContext = {
+      trace: data.trace,
+      pairs: PAIRS,
+      lab: data.lab,
+      equity,
+      openPositions: data.positions.length,
+      pendingOrders: pending.length,
+      lossPct: loss?.lossPct ?? 0,
+      lossLimitPct: limit,
+      buyingAllowed: control.state === "running" && (data.trace.cycle?.buying_allowed ?? true),
+      paused: portfolio?.paused ?? false,
+    };
+    // Fil en direct : une ligne par événement, court.
+    const feed = [
+      ...data.journal.map((e) => ({ key: `j${e.id}`, at: e.occurred_at, tag: JOURNAL_LABELS[e.kind].label, tone: JOURNAL_LABELS[e.kind].tone, text: e.message })),
+      ...data.messages
+        .filter((m) => m.kind !== "comparison")
+        .slice(0, 15)
+        .map((m) => ({
+          key: `m${m.id}`,
+          at: m.occurred_at,
+          tag: AGENTS[m.agent]?.label ?? m.agent,
+          tone: (m.agent === "learning" ? "ok" : "neutral") as Tone,
+          text: describeMessage(m, MESSAGE_LABELS),
+        })),
+    ]
+      .sort((a, b) => (a.at < b.at ? 1 : -1))
+      .slice(0, wall ? 7 : 8);
+    return {
+      control,
+      limit,
+      portfolio,
+      summary,
+      equity,
+      loss,
+      expo: exposure(data.positions, data.lastPrice, equity),
+      pending,
+      ctx,
+      feed,
+      ranking: strategyRows(data.lab, PAIRS[0] ?? "").slice(0, 4),
+      history,
+      times: history.map((h) => new Date(h.at).getTime()), // dates lues une seule fois
+      portfolioCurve: history.map((h) => h.equity),
+    };
+  }, [data, wall]);
+  const { control, limit, portfolio, summary, equity, loss, expo, pending, ctx, feed, ranking, portfolioCurve } = derived;
+
   const live = liveMode(data.heartbeat?.last_seen ?? null, control.state, now);
-  const limit = paramNumber(data.info, "param.daily_loss_pct", 5);
-  const portfolio = data.portfolios[0];
-  const latest = latestSnapshots([...data.history].reverse());
-  const summary = portfolio ? summarize(portfolio, latest.get(portfolio.id)) : null;
-  const equity = summary?.equity ?? null;
-  const loss = portfolio ? dailyLoss(portfolio, equity, limit) : null;
-  const expo = exposure(data.positions, data.lastPrice, equity);
-  const pending = pendingOrders(data.orders);
   const nextHour = secondsToNextHour(now);
   const heartbeatAge = ageSeconds(data.heartbeat?.last_seen, now);
   const priceOf = (pair: string) => ticks[pair.replace("/", "-")]?.price ?? data.lastPrice[pair] ?? null;
@@ -88,42 +140,10 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   const engineTone: Tone = control.state !== "running" ? control.tone : status.tone;
   const engineLabel = control.state !== "running" ? control.label : status.tone === "ok" ? "En marche" : (status.label.split(" (")[0] ?? status.label);
 
-  const ctx: DeskContext = {
-    trace: data.trace,
-    pairs: PAIRS,
-    lab: data.lab,
-    equity,
-    openPositions: data.positions.length,
-    pendingOrders: pending.length,
-    lossPct: loss?.lossPct ?? 0,
-    lossLimitPct: limit,
-    buyingAllowed: control.state === "running" && (data.trace.cycle?.buying_allowed ?? true),
-    paused: portfolio?.paused ?? false,
-  };
-
-  // Fil en direct : une ligne par événement, court.
-  const feed = [
-    ...data.journal.map((e) => ({ key: `j${e.id}`, at: e.occurred_at, tag: JOURNAL_LABELS[e.kind].label, tone: JOURNAL_LABELS[e.kind].tone, text: e.message })),
-    ...data.messages
-      .filter((m) => m.kind !== "comparison")
-      .slice(0, 15)
-      .map((m) => ({
-      key: `m${m.id}`,
-      at: m.occurred_at,
-      tag: AGENTS[m.agent]?.label ?? m.agent,
-      tone: (m.agent === "learning" ? "ok" : "neutral") as Tone,
-      text: describeMessage(m, MESSAGE_LABELS),
-      })),
-  ]
-    .sort((a, b) => (a.at < b.at ? 1 : -1))
-    .slice(0, wall ? 7 : 8);
-
-  const ranking = strategyRows(data.lab, PAIRS[0] ?? "").slice(0, 4);
-  const portfolioCurve = portfolio ? data.history.filter((h) => h.portfolio_id === portfolio.id).map((h) => h.equity) : [];
-
   // ---------------------------------------------------------------------------------------------
+  // Fenêtre glissante de 24 h : seule partie qui dépend de l'heure, sur des dates déjà lues.
   const since24 = now.getTime() - 24 * 3600 * 1000;
-  const curve24 = portfolio ? data.history.filter((h) => h.portfolio_id === portfolio.id && new Date(h.at).getTime() >= since24) : [];
+  const curve24 = derived.history.filter((_, i) => (derived.times[i] ?? 0) >= since24);
   const change24 = curve24.length > 1 && equity != null ? equity - (curve24[0]?.equity ?? equity) : null;
 
   const header = (
@@ -238,7 +258,7 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
         <span className="ml-2 text-[0.7rem] font-normal text-neutral-500">sur 24 h</span>
       </p>
       <div className="mt-2 min-h-0 flex-1">
-        <AreaChart series={[{ name: "Solde", values: (curve24.length > 1 ? curve24 : data.history.filter((h) => h.portfolio_id === portfolio?.id)).map((h) => h.equity) }]} label="Courbe du solde fictif sur 24 heures" height={wall ? 120 : 110} colors={[signTone(change24) === "alert" ? "#fb7185" : "#34d399"]} />
+        <AreaChart series={[{ name: "Solde", values: (curve24.length > 1 ? curve24 : derived.history).map((h) => h.equity) }]} label="Courbe du solde fictif sur 24 heures" height={wall ? 120 : 110} colors={[signTone(change24) === "alert" ? "#fb7185" : "#34d399"]} />
       </div>
       <div className="mono mt-1 grid grid-cols-3 gap-2 text-[0.65rem] text-neutral-500">
         <span>

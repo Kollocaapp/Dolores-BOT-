@@ -116,3 +116,44 @@ def test_commit_still_applies_and_rolls_back_atomically_on_reused_connection():
             conn.execute("delete from public.positions where portfolio_id = %s", (pid,))
             conn.execute("delete from public.portfolios where id = %s", (pid,))
         store.close()
+
+
+# --- lectures en un aller-retour (autocommit) -------------------------------------------------
+
+
+def test_read_runs_without_transaction_and_restores_transactional_mode():
+    store = PostgresStore(DB_URL)
+    with store._read() as conn:
+        assert conn.execute("select 1").fetchone() == (1,)
+        # Aucune transaction ouverte : ni BEGIN avant, ni COMMIT après.
+        assert conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+    with store._connect() as conn:
+        assert conn.autocommit is False  # les écritures restent transactionnelles
+        conn.execute("select 1")
+        assert conn.info.transaction_status == psycopg.pq.TransactionStatus.INTRANS
+    store.close()
+
+
+def test_read_error_keeps_the_connection_usable_and_transactional():
+    store = PostgresStore(DB_URL)
+    pid = backend_pid(store)
+    with pytest.raises(psycopg.errors.UndefinedTable), store._read() as conn:
+        conn.execute("select * from table_qui_nexiste_pas")
+    assert backend_pid(store) == pid
+    with store._connect() as conn:
+        assert conn.autocommit is False
+    store.close()
+
+
+def test_idle_ping_leaves_transactional_mode_and_replaces_a_cut_connection(monkeypatch):
+    store = PostgresStore(DB_URL)
+    monkeypatch.setattr(repository, "IDLE_PING_AFTER_S", -1)  # ping à chaque emprunt
+    pid = backend_pid(store)
+    with store._connect() as conn:
+        assert conn.autocommit is False
+    with psycopg.connect(DB_URL, autocommit=True) as admin:
+        admin.execute("select pg_terminate_backend(%s)", (pid,))
+    time.sleep(0.2)
+    with store._read() as conn:
+        assert conn.execute("select pg_backend_pid()").fetchone()[0] != pid
+    store.close()
