@@ -16,6 +16,7 @@ from nexus_engine.backtest.report import data_hash, run_backtest
 from nexus_engine.market.quality import QualityIssue
 from nexus_engine.repository import (
     insert_backtest_run,
+    insert_candle_batches,
     insert_candles,
     insert_quality_events,
     load_candles,
@@ -131,3 +132,19 @@ def test_candle_bound_anomalies_are_recorded_once_but_repeating_ones_every_time(
     with conn.cursor() as cur:
         cur.execute("select count(*) from public.data_quality_events where pair = %s", (P,))
         assert cur.fetchone()[0] == 4
+
+
+def test_batched_insert_counts_like_one_insert_per_series(conn):
+    """Une instruction pour toutes les séries : mêmes lignes, mêmes comptes qu'en série."""
+    a = [candle(i, pair=P, source="coinbase") for i in range(4)]
+    b = [candle(i, pair=P, source="kraken") for i in range(3)]
+    assert insert_candles(conn, a[:2]) == 2  # déjà présentes : non comptées
+    counts = insert_candle_batches(conn, {"coinbase:x": a, "kraken:x": b, "vide": []})
+    assert counts == {"coinbase:x": 2, "kraken:x": 3, "vide": 0}
+    assert insert_candle_batches(conn, {"coinbase:x": a, "kraken:x": b}) == {
+        "coinbase:x": 0,
+        "kraken:x": 0,
+    }
+    end = T0 + timedelta(days=1)
+    assert load_candles(conn, "coinbase", P, 3600, T0, end) == a
+    assert load_candles(conn, "kraken", P, 3600, T0, end) == b

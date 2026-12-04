@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -56,6 +57,12 @@ class Store(Protocol):
     def record_issues(self, issues: Sequence[QualityIssue]) -> int: ...
 
 
+class CollectionStore(Store, Protocol):
+    def save_collection(
+        self, batches: Mapping[str, Sequence[Candle]], issues: Sequence[QualityIssue]
+    ) -> dict[str, int]: ...
+
+
 @dataclass
 class CollectReport:
     inserted: dict[str, int] = field(default_factory=dict)
@@ -80,7 +87,7 @@ class Collector:
     def __init__(
         self,
         sources: Sequence[CandleSource],
-        store: Store,
+        store: CollectionStore,
         pairs: Sequence[str],
         *,
         reference: ReferencePriceSource | None = None,
@@ -101,48 +108,86 @@ class Collector:
         start = now - timedelta(seconds=self.interval_s * LOOKBACK_CANDLES)
         report = CollectReport()
         latest: dict[tuple[str, str], Candle] = {}
+        batches: dict[str, list[Candle]] = {}
 
-        for pair in self.pairs:
-            for source in self.sources:
-                key = f"{source.name}:{pair}"
-                try:
-                    fetched = source.fetch_candles(pair, self.interval_s, start, now)
-                except SourceError as exc:
-                    log.warning(
-                        "source en erreur", extra={"fields": {"key": key, "error": str(exc)}}
-                    )
-                    report.issues.append(
-                        QualityIssue("source_error", source.name, pair, {"error": str(exc)})
-                    )
-                    continue
+        # Les appels réseau partent en parallèle : un fil par source (ses paires l'une après
+        # l'autre, comme avant, pour ne pas solliciter une plateforme deux fois à la fois), plus
+        # un pour la référence. Les réponses sont ensuite traitées dans l'ordre d'origine : mêmes
+        # données, mêmes contrôles, même rapport ; seule l'attente réseau se chevauche.
+        with ThreadPoolExecutor(max_workers=len(self.sources) + 1) as pool:
+            fetches = {
+                source.name: pool.submit(self._fetch_source, source, start, now)
+                for source in self.sources
+            }
+            reference = (
+                pool.submit(self.reference.fetch_prices, self.pairs)
+                if self.reference is not None
+                else None
+            )
+            for pair in self.pairs:
+                for source in self.sources:
+                    key = f"{source.name}:{pair}"
+                    fetched = fetches[source.name].result()[pair]
+                    if isinstance(fetched, SourceError):
+                        error = str(fetched)
+                        log.warning(
+                            "source en erreur", extra={"fields": {"key": key, "error": error}}
+                        )
+                        report.issues.append(
+                            QualityIssue("source_error", source.name, pair, {"error": error})
+                        )
+                        continue
 
-                valid, issues = check_candles(closed_only(fetched, now))
-                report.issues.extend(issues)
-                report.inserted[key] = self.store.insert_candles(valid)
+                    valid, issues = check_candles(closed_only(fetched, now))
+                    report.issues.extend(issues)
+                    batches[key] = valid
+                    self._inspect_series(key, source.name, pair, valid, now, latest, report)
 
-                if not valid:
-                    report.issues.append(
-                        QualityIssue("stale", source.name, pair, {"reason": "aucune bougie"})
-                    )
-                    continue
-                last = valid[-1]
-                latest[(source.name, pair)] = last
-                report.latest_close[key] = str(last.close)
-                report.latest_at[key] = last.close_time.isoformat()
-                age = data_age_s(last, now)
-                if age > self.interval_s * STALE_AFTER_INTERVALS:
-                    report.issues.append(
-                        QualityIssue("stale", source.name, pair, {"age_s": int(age)})
-                    )
+                self._cross_check_sources(pair, latest, report)
 
-            self._cross_check_sources(pair, latest, report)
+            self._check_reference(latest, report, reference)
 
-        self._check_reference(latest, report)
-
-        if report.issues:
-            self.store.record_issues(report.issues)
+        # Une seule transaction : toutes les bougies, puis les anomalies.
+        report.inserted = self.store.save_collection(batches, report.issues)
         log.info("collecte terminée", extra={"fields": report.summary()})
         return report
+
+    def _fetch_source(
+        self, source: CandleSource, start: datetime, now: datetime
+    ) -> dict[str, list[Candle] | SourceError]:
+        """Bougies de chaque paire d'une source, dans l'ordre. Une SourceError est rendue comme
+        résultat (traitée ensuite comme avant) ; toute autre exception remonte telle quelle."""
+        out: dict[str, list[Candle] | SourceError] = {}
+        for pair in self.pairs:
+            try:
+                out[pair] = source.fetch_candles(pair, self.interval_s, start, now)
+            except SourceError as exc:
+                out[pair] = exc
+        return out
+
+    def _inspect_series(
+        self,
+        key: str,
+        source_name: str,
+        pair: str,
+        valid: list[Candle],
+        now: datetime,
+        latest: dict[tuple[str, str], Candle],
+        report: CollectReport,
+    ) -> None:
+        """Dernière bougie et retard d'une série (contrôles inchangés)."""
+        if not valid:
+            report.issues.append(
+                QualityIssue("stale", source_name, pair, {"reason": "aucune bougie"})
+            )
+            return
+        last = valid[-1]
+        latest[(source_name, pair)] = last
+        report.latest_close[key] = str(last.close)
+        report.latest_at[key] = last.close_time.isoformat()
+        age = data_age_s(last, now)
+        if age > self.interval_s * STALE_AFTER_INTERVALS:
+            report.issues.append(QualityIssue("stale", source_name, pair, {"age_s": int(age)}))
 
     def _cross_check_sources(
         self, pair: str, latest: dict[tuple[str, str], Candle], report: CollectReport
@@ -169,12 +214,15 @@ class Collector:
                     )
 
     def _check_reference(
-        self, latest: dict[tuple[str, str], Candle], report: CollectReport
+        self,
+        latest: dict[tuple[str, str], Candle],
+        report: CollectReport,
+        fetch: Future[dict[str, tuple[Decimal, datetime]]] | None,
     ) -> None:
-        if self.reference is None:
+        if self.reference is None or fetch is None:
             return
         try:
-            prices = self.reference.fetch_prices(self.pairs)
+            prices = fetch.result()
         except SourceError as exc:
             report.issues.append(
                 QualityIssue("source_error", self.reference.name, None, {"error": str(exc)})

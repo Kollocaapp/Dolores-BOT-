@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from datetime import datetime
 from typing import Any
@@ -49,6 +49,34 @@ def insert_candles(conn: psycopg.Connection, candles: Sequence[Candle]) -> int:
     with conn.cursor() as cur:
         cur.execute(_INSERT_CANDLES, columns)
         return cur.rowcount
+
+
+def insert_candle_batches(
+    conn: psycopg.Connection, batches: Mapping[str, Sequence[Candle]]
+) -> dict[str, int]:
+    """Insère plusieurs séries en une seule instruction. Retourne, par clé, le nombre de bougies
+    réellement ajoutées (identique à un appel d'insert_candles par série)."""
+    candles = [c for batch in batches.values() for c in batch]
+    added: set[tuple[str, str, int, datetime]] = set()
+    if candles:
+        columns = (
+            [c.source for c in candles],
+            [c.pair for c in candles],
+            [c.interval_s for c in candles],
+            [c.open_time for c in candles],
+            [c.open for c in candles],
+            [c.high for c in candles],
+            [c.low for c in candles],
+            [c.close for c in candles],
+            [c.volume for c in candles],
+        )
+        with conn.cursor() as cur:
+            cur.execute(_INSERT_CANDLES + " returning source, pair, interval_s, open_time", columns)
+            added = {(r[0], r[1], r[2], r[3]) for r in cur.fetchall()}
+    return {
+        key: len({(c.source, c.pair, c.interval_s, c.open_time) for c in batch} & added)
+        for key, batch in batches.items()
+    }
 
 
 def load_candles(
@@ -169,14 +197,34 @@ class PostgresStore:
             self._local.busy = False
             self._local.last_used = time.monotonic()
 
+    @contextmanager
+    def _read(self) -> Iterator[psycopg.Connection]:
+        """Emprunte la connexion pour UNE instruction de lecture, en autocommit.
+
+        Une instruction seule, en READ COMMITTED, voit un seul instantané : le résultat est
+        identique à celui de BEGIN / SELECT / COMMIT, mais coûte un aller-retour réseau au
+        lieu de trois. Réservé aux méthodes qui n'exécutent qu'une instruction et n'écrivent
+        rien : plusieurs instructions liées restent dans une transaction (_connect).
+        """
+        with self._connect() as conn:
+            conn.autocommit = True
+            try:
+                yield conn
+            finally:
+                if not (conn.closed or conn.broken):
+                    with suppress(psycopg.Error):
+                        conn.autocommit = False
+
     def _acquire(self) -> psycopg.Connection:
         conn: psycopg.Connection | None = getattr(self._local, "conn", None)
         if conn is not None and (conn.closed or conn.broken):
             conn = None
         if conn is not None and time.monotonic() - self._local.last_used > IDLE_PING_AFTER_S:
             try:  # connexion restée inactive : le serveur a pu la couper
+                # Autocommit le temps du ping : un aller-retour au lieu de trois (BEGIN, COMMIT).
+                conn.autocommit = True
                 conn.execute("select 1")
-                conn.commit()
+                conn.autocommit = False
             except psycopg.Error:
                 _close_quietly(conn)
                 conn = None
@@ -205,3 +253,18 @@ class PostgresStore:
     def record_issues(self, issues: Sequence[QualityIssue]) -> int:
         with self._connect() as conn:
             return insert_quality_events(conn, issues)
+
+    def save_collection(
+        self, batches: Mapping[str, Sequence[Candle]], issues: Sequence[QualityIssue]
+    ) -> dict[str, int]:
+        """Écrit une collecte complète (bougies de toutes les séries, puis anomalies) en une
+        seule transaction. Retourne, par clé de série, le nombre de bougies réellement ajoutées.
+
+        Même contenu écrit qu'avec insert_candles série par série puis record_issues, dans le
+        même ordre ; seulement moins d'allers-retours.
+        """
+        with self._connect() as conn:
+            counts = insert_candle_batches(conn, batches)
+            if issues:
+                insert_quality_events(conn, issues)
+        return counts
