@@ -3,15 +3,11 @@
 import { CommandButton } from "@/components/CommandButton";
 import { Badge, Card, Empty, ErrorNote, Loading, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { fetchAlerts, fetchCandles, fetchCommands, fetchHeartbeat, fetchQualityEvents, fetchSystemInfo } from "@/lib/data";
+import { PAIRS } from "@/lib/pairs";
 import { useData } from "@/lib/useData";
 import { ALERT_TONES, COMMAND_LABELS, closeTime, engineState, engineStatus, formatAge, formatUtc, priceFreshness } from "@/lib/views";
 
-const SERIES = [
-  { source: "coinbase", pair: "BTC/EUR" },
-  { source: "coinbase", pair: "ETH/EUR" },
-  { source: "kraken", pair: "BTC/EUR" },
-  { source: "kraken", pair: "ETH/EUR" },
-];
+const SERIES = ["coinbase", "kraken"].flatMap((source) => PAIRS.map((pair) => ({ source, pair })));
 
 async function load() {
   const [heartbeat, events, info, commands, alerts, ...latest] = await Promise.all([

@@ -8,7 +8,7 @@ on:
       pair:
         description: Paire
         type: choice
-        options: [BTC/EUR, ETH/EUR]
+        options: [BTC/EUR, ETH/EUR, SOL/EUR, XRP/EUR, ADA/EUR, LINK/EUR]
         default: BTC/EUR
       days:
         description: Profondeur d'historique (jours)

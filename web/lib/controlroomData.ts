@@ -20,7 +20,8 @@ import { cached } from "./poller";
 import { latestTrace } from "./trace";
 import type { Candle } from "./types";
 
-export const PAIRS = ["BTC/EUR", "ETH/EUR"];
+import { PAIRS } from "./pairs";
+export { PAIRS };
 
 /**
  * Données qui changent au plus une fois par heure (bougies horaires, laboratoire, dernier
