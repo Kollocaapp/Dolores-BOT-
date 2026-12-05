@@ -1,30 +1,9 @@
 "use client";
 
-// Outils d'animation partagés : horloge limitée en images/s, pause hors écran, réduction des
-// animations respectée.
+// Outils d'animation partagés : pause hors écran, réduction des animations respectée, largeur mesurée
+// avant le premier affichage (pas de saut de disposition).
 
-import { type RefObject, useEffect, useState } from "react";
-
-/** Horloge d'animation limitée à `fps` images par seconde. */
-export function useClock(enabled: boolean, fps = 30): number {
-  const [now, setNow] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
-  useEffect(() => {
-    if (!enabled) return;
-    let frame = 0;
-    let last = 0;
-    const gap = 1000 / fps;
-    const loop = (t: number) => {
-      if (t - last >= gap) {
-        last = t;
-        setNow(t);
-      }
-      frame = requestAnimationFrame(loop);
-    };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
-  }, [enabled, fps]);
-  return now;
-}
+import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
 
 /** Vrai quand l'élément est visible à l'écran. */
 export function useOnScreen(ref: RefObject<Element | null>): boolean {
@@ -55,7 +34,7 @@ export function useReducedMotion(): boolean {
 /** Largeur de l'élément, suivie en continu (choix de la disposition). */
 export function useWidth(ref: RefObject<Element | null>): number {
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     setWidth(el.getBoundingClientRect().width);

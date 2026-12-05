@@ -1,0 +1,59 @@
+# Suivi de production (5 décembre 2026)
+
+## Ce que le robot a fait (base de production, 5 décembre, 15 h 23 UTC)
+- **Moteur sain** : battement de cœur à jour, 1 527 itérations, aucune erreur.
+- **Aucun ordre depuis le départ, et c'était le bon choix** : depuis le 30 novembre, BTC perd 25,7 % et ETH 18,9 %. Les signaux sont à la vente et le filtre de tendance 200 h bloque les achats, donc le robot est resté en liquide (0 %), soit environ 25 points de mieux qu'acheter et garder.
+- **Laboratoire figé depuis le 4 décembre, 13 h 17 UTC** (régression du 4 décembre). La famille « momentum » des nouvelles méthodes était refusée par la contrainte `lab_results_family_check`, et chaque cycle échouait à l'enregistrement. Les décisions du robot n'en dépendent pas.
+- **Bilans quotidiens absents de la table `alerts` depuis le 2 décembre** : la source « report » est refusée. La notification partait, mais l'alerte n'était pas enregistrée.
+- **Bruit sans gravité** : environ 80 écarts de prix par jour avec CoinGecko. La référence est environ 1 % plus basse, alors que Coinbase et Kraken concordent. C'est informatif seulement.
+- **Pause du 3 décembre** : un écart Coinbase/Kraken de 1,063 % a déclenché la pause. Elle a été levée à la main après environ 2 h.
+
+## Correctifs
+- Migration `20261211090000_contraintes_lab_alertes.sql` : ajoute la famille `momentum` et les sources d'alerte `report` et `lab`. Elle est **à appliquer** par le workflow des migrations.
+- Garde `engine/tests/test_contrats_sql.py`. Ce test rejoue les migrations dans l'ordre et vérifie que chaque valeur écrite par le code est autorisée par la dernière version de sa contrainte `check (... in (...))`. Les valeurs vérifiées sont :
+  - les familles du laboratoire ;
+  - les niveaux et sources d'alerte ;
+  - les agents des messages ;
+  - les types du journal ;
+  - les événements de qualité.
+
+  Avant la migration, le test échouait sur les deux cas ci-dessus.
+- Panne du laboratoire visible : une alerte « lab » part après 2 cycles horaires en échec, puis une seule autre au retour à la normale. Une alerte impossible à enregistrer n'arrête jamais le moteur.
+- Vérifié :
+  - ruff et 226 tests unitaires ;
+  - migrations sur une base neuve, rejouées deux fois sans effet ;
+  - RLS ;
+  - 295 tests d'intégration (1 écart dû à l'authentification locale en mode confiance) ;
+  - un vrai cycle du laboratoire sur PostgreSQL local, qui enregistre 29 méthodes sur 29.
+- Pas fait, décisions laissées à Andreas :
+  - une tolérance distincte pour la référence CoinGecko ;
+  - une reprise automatique quand Coinbase et Kraken se rejoignent après une pause pour écart.
+
+## Refonte de la scène des agents (panel)
+- **Disposition** : `web/lib/scene.ts`, géométrie pure et testée (aucune carte ne se chevauche ni ne touche le cœur, liaisons ancrées aux cartes).
+  - Grand écran : les huit agents en anneau autour d'un réacteur.
+  - Téléphone (moins de 640 px) : le cœur en haut, deux colonnes reliées par un bus de données.
+  - À droite, lecture de haut en bas : Achat, Vente, Risque, Portefeuille.
+- **Cartes** : de vrais boutons HTML (nom accessible, focus visible, `aria-pressed`) posés sur un SVG décoratif masqué aux lecteurs d'écran. Le texte tient sur deux lignes, avec des espaces insécables avant % et €.
+- **Animations** : GSAP 3.15.1 et @gsap/react 2.1.2.
+  - Licence « Standard no charge » de GSAP : usage gratuit, y compris commercial, sauf pour un outil concurrent de Webflow.
+  - Coût : environ 20 ko compressés de plus pour le panel.
+- **Ce que l'on voit** :
+  - l'entrée de la scène ;
+  - des paquets orientés qui suivent les liaisons et traversent le cœur ;
+  - les cartes qui s'illuminent, avec un halo et un trait de lumière ;
+  - une onde de choc et l'anneau de progression du cycle, coloré par phase ;
+  - un compte à rebours jusqu'au prochain cycle ;
+  - une console à six étapes, dont la narration est tapée à partir des vraies données ;
+  - un paquet vers le cœur à chaque vrai message d'agent.
+
+  Le dernier cycle est rejoué à l'ouverture. Quand le moteur est arrêté, l'aperçu en boucle est signalé comme tel.
+- **Coût mesuré** (Chrome, mode développement, 20 s) :
+  - fil principal : 228 ms/s, contre 298 avant ;
+  - JavaScript : 64 ms/s, contre 208 avant, car React ne redessine plus la scène 30 fois par seconde.
+
+  Les animations se mettent en pause hors écran. Avec `prefers-reduced-motion`, la scène reste fixe.
+- **Vérifié** :
+  - `tsc`, vitest (102 tests), `next build` ;
+  - captures Playwright à 1440 px, 390 px, sur grand écran 1920 px et avec animations réduites, sans erreur dans la console.
+- **Non vérifié** : Safari réel (le masque du trait de lumière a sa variante `-webkit-`) et lecteur d'écran.

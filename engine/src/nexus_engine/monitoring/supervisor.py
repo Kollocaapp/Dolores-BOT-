@@ -18,6 +18,7 @@ from nexus_engine.monitoring.system_agent import SystemAgent
 from nexus_engine.monitoring.trace import scan_message
 
 SOURCE_ALERT_AFTER = 5  # cycles d'échec avant l'alerte
+LAB_ALERT_AFTER = 2  # cycles horaires du laboratoire en échec avant l'alerte
 log = logging.getLogger("nexus_engine.supervisor")
 SLOW_ITERATION_S = 45  # au-delà, la cadence de 60 s n'est plus tenue de façon sûre
 
@@ -83,6 +84,7 @@ class Supervisor:
         self._daily_hour: datetime | None = None
         self._source_failures: dict[str, int] = {}
         self._lab_hour: datetime | None = None
+        self._lab_failures = 0
         self._prune_hour: datetime | None = None
         self.clock = clock
         self.iterations = 0
@@ -190,10 +192,29 @@ class Supervisor:
         try:
             summary = self.lab.run(self.clock())
         except Exception as exc:
+            self._lab_failures += 1
             log.warning("laboratoire en échec", extra={"fields": {"error": type(exc).__name__}})
+            if self._lab_failures == LAB_ALERT_AFTER:
+                self._safe_alert(
+                    "warning",
+                    "lab",
+                    f"Le laboratoire échoue depuis {self._lab_failures} cycles "
+                    f"({type(exc).__name__}). Les décisions du robot n'en dépendent pas : "
+                    "il continue normalement.",
+                )
             return
+        if self._lab_failures >= LAB_ALERT_AFTER:
+            self._safe_alert("info", "lab", "Le laboratoire fonctionne de nouveau.")
+        self._lab_failures = 0
         duration = round(time.monotonic() - started, 2)
         log.info("cycle du laboratoire", extra={"fields": {"duration_s": duration, **summary}})
+
+    def _safe_alert(self, level: str, source: str, message: str) -> None:
+        """Alerte qui ne peut jamais interrompre le moteur (base indisponible, contrainte...)."""
+        try:
+            self.control.alert(level, source, message)
+        except Exception as exc:
+            log.error("alerte impossible", extra={"fields": {"error": type(exc).__name__}})
 
     def poll(self) -> int:
         return self.control.process_commands()
