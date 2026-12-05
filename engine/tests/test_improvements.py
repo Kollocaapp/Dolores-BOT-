@@ -183,3 +183,72 @@ def test_source_muette_alerte_une_fois_puis_signale_son_retour():
     sup.collector = FakeCollector()
     sup.iterate()
     assert any(a[0] == "info" and "répond de nouveau" in a[2] for a in store.alerts)
+
+
+# --- panne du laboratoire : alerte visible, jamais bloquante ------------------------------
+
+
+def test_panne_du_laboratoire_alerte_une_fois_puis_signale_son_retour():
+    from nexus_engine.monitoring.supervisor import LAB_ALERT_AFTER
+
+    class Lab:
+        broken = True
+
+        def run(self, now):
+            if self.broken:
+                raise RuntimeError("contrainte violée")
+            return {"sims": 1}
+
+    store = FakeEngineStore()
+    fresh(store)
+    clock = [NOW]
+    lab = Lab()
+    sup = Supervisor(
+        store=store,
+        collector=FakeCollector(),
+        core=FakeCore(),
+        control=EngineControl(store, RecordingNotifier(), clock=lambda: clock[0]),
+        system=SystemAgent([PAIR], SOURCES),
+        security=SecurityAgent(store),
+        lab=lab,
+        clock=lambda: clock[0],
+    )
+    lab_alerts = lambda: [a for a in store.alerts if a[1] == "lab"]  # noqa: E731
+    for hour in range(LAB_ALERT_AFTER + 2):
+        clock[0] = NOW + timedelta(hours=hour)
+        sup._run_lab()  # un cycle par heure ; une panne ne remonte jamais
+        expected = 0 if hour + 1 < LAB_ALERT_AFTER else 1
+        assert len(lab_alerts()) == expected  # une seule alerte, pas une par heure
+    assert lab_alerts()[0][0] == "warning" and "RuntimeError" in lab_alerts()[0][2]
+    lab.broken = False
+    clock[0] += timedelta(hours=1)
+    sup._run_lab()
+    assert lab_alerts()[-1][0] == "info" and "de nouveau" in lab_alerts()[-1][2]
+    clock[0] += timedelta(hours=1)
+    sup._run_lab()
+    assert len(lab_alerts()) == 2  # pas de nouvelle alerte quand tout va bien
+
+
+def test_une_alerte_impossible_ne_gene_pas_le_moteur():
+    class Lab:
+        def run(self, now):
+            raise RuntimeError("panne")
+
+    class BrokenControl(EngineControl):
+        def alert(self, level, source, message):
+            raise RuntimeError("base indisponible")
+
+    store = FakeEngineStore()
+    clock = [NOW]
+    sup = Supervisor(
+        store=store,
+        collector=FakeCollector(),
+        core=FakeCore(),
+        control=BrokenControl(store, RecordingNotifier(), clock=lambda: clock[0]),
+        system=SystemAgent([PAIR], SOURCES),
+        lab=Lab(),
+        clock=lambda: clock[0],
+    )
+    for hour in range(4):
+        clock[0] = NOW + timedelta(hours=hour)
+        sup._run_lab()  # aucune exception

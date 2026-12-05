@@ -34,10 +34,10 @@ const ctx = (over: Partial<DeskContext> = {}): DeskContext => ({
 
 describe("une ligne par agent, tirée des vraies données", () => {
   it("marché : les cours", () => {
-    expect(deskLine("market", ctx()).text).toMatch(/^BTC 55\s135 € · ETH 1\s538 €$/);
+    expect(deskLine("market", ctx()).text).toMatch(/^BTC\s55\s135\s€ · ETH\s1\s538\s€$/);
   });
   it("stratégie : l'écart entre les moyennes", () => {
-    expect(deskLine("strategy", ctx()).text).toMatch(/^écart BTC \+0,04 % · ETH -0,06 %$/);
+    expect(deskLine("strategy", ctx()).text).toMatch(/^écart BTC \+0,04\s% · ETH -0,06\s%$/);
   });
   it("achat : proche d'un croisement, ou rien", () => {
     // BTC : moyenne courte déjà au-dessus (+0,04 %) ; ETH : juste en dessous (-0,06 %) -> proche d'un achat.
@@ -53,9 +53,9 @@ describe("une ligne par agent, tirée des vraies données", () => {
     expect(deskLine("sell", ctx({ openPositions: 1 })).tone).toBe("warn");
   });
   it("risque et portefeuille", () => {
-    expect(deskLine("risk", ctx()).text).toBe("perte du jour · 0 / 5 %");
+    expect(deskLine("risk", ctx()).text).toBe("perte du jour · 0\u00a0/\u00a05\u00a0%");
     expect(deskLine("risk", ctx({ buyingAllowed: false })).tone).toBe("alert");
-    expect(deskLine("portfolio", ctx()).text).toMatch(/^1\s000,00 € · 0 position\(s\)$/);
+    expect(deskLine("portfolio", ctx()).text).toMatch(/^1\s000,00\s€ · 0 position\(s\)$/);
     expect(deskLine("portfolio", ctx({ paused: true })).tone).toBe("alert");
   });
   it("sources : en ligne ou en panne", () => {

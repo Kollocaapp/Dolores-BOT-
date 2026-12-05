@@ -1,5 +1,7 @@
 # État d'avancement (1er décembre 2026)
 
+> **Mise à jour du 5 décembre 2026** : le moteur tourne en production. Ce qu'il a fait, les correctifs et la refonte de la scène des agents sont dans `suivi-production.md`.
+
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Fondations | Validée |

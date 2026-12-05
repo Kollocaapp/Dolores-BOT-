@@ -1,5 +1,6 @@
 // Une ligne d'état par agent : ce qu'il fait en ce moment, en quelques mots, à partir des vraies
-// données. Fonctions pures, testées dans desk.test.ts.
+// données. Fonctions pures, testées dans desk.test.ts. Espaces insécables avant % et € : une ligne
+// coupée sur une carte étroite ne laisse jamais une unité seule.
 
 import { crossoverState } from "./controlroom";
 import type { Trace } from "./trace";
@@ -21,7 +22,7 @@ export type DeskContext = {
 
 const euro0 = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
 const euro2 = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const pct = (v: number, d = 2) => `${v > 0 ? "+" : ""}${v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d })} %`;
+const pct = (v: number, d = 2) => `${v > 0 ? "+" : ""}${v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d })}\u00a0%`;
 const short = (pair: string) => pair.split("/")[0] ?? pair;
 
 export type DeskLine = { text: string; tone: "ok" | "warn" | "alert" | "neutral" };
@@ -34,7 +35,7 @@ export function deskLine(agent: string, ctx: DeskContext): DeskLine {
       const prices = ctx.pairs
         .map((p) => {
           const price = Number(cycle?.pairs[p]?.price ?? NaN);
-          return Number.isFinite(price) ? `${short(p)} ${euro0(price)} €` : null;
+          return Number.isFinite(price) ? `${short(p)}\u00a0${euro0(price)}\u00a0€` : null;
         })
         .filter(Boolean);
       return prices.length ? { text: prices.join(" · "), tone: "neutral" } : { text: "en attente des prix", tone: "neutral" };
@@ -62,11 +63,11 @@ export function deskLine(agent: string, ctx: DeskContext): DeskLine {
     }
     case "risk": {
       if (!ctx.buyingAllowed) return { text: "achats suspendus", tone: "alert" };
-      return { text: `perte du jour · ${ctx.lossPct.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} / ${ctx.lossLimitPct} %`, tone: ctx.lossPct >= ctx.lossLimitPct * 0.6 ? "warn" : "ok" };
+      return { text: `perte du jour · ${ctx.lossPct.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}\u00a0/\u00a0${ctx.lossLimitPct}\u00a0%`, tone: ctx.lossPct >= ctx.lossLimitPct * 0.6 ? "warn" : "ok" };
     }
     case "portfolio": {
       if (ctx.paused) return { text: "en pause", tone: "alert" };
-      const value = ctx.equity == null ? "—" : `${euro2(ctx.equity)} €`;
+      const value = ctx.equity == null ? "—" : `${euro2(ctx.equity)}\u00a0€`;
       const extra = ctx.pendingOrders ? ` · ${ctx.pendingOrders} ordre(s)` : "";
       return { text: `${value} · ${ctx.openPositions} position(s)${extra}`, tone: "neutral" };
     }
