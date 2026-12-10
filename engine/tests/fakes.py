@@ -221,6 +221,7 @@ class FakeEngineStore(FakeStore):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.engine_state: tuple[str, str | None] = ("running", None)
+        self.auto_resume: str | None = None
         self.commands: list[dict[str, Any]] = []
         self.alerts: list[tuple[str, str, str, bool]] = []
         self.audit: list[tuple[int, str, dict[str, Any]]] = []
@@ -230,8 +231,14 @@ class FakeEngineStore(FakeStore):
     def get_engine_state(self) -> tuple[str, str | None]:
         return self.engine_state
 
-    def set_engine_state(self, state: str, reason: str | None) -> None:
+    def get_auto_resume(self) -> str | None:
+        return self.auto_resume
+
+    def set_engine_state(
+        self, state: str, reason: str | None, auto_resume: str | None = None
+    ) -> None:
         self.engine_state = (state, reason)
+        self.auto_resume = auto_resume
 
     def add_command(self, command: str, portfolio_id: str | None = None) -> int:
         command_id = len(self.commands) + 1

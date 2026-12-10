@@ -15,6 +15,7 @@ from nexus_engine.portfolio.repository import PostgresPortfolioStore
 
 STATE_KEY = "engine.state"
 REASON_KEY = "engine.state_reason"
+AUTO_KEY = "engine.auto_resume"  # « auto » : pause due aux données, relance automatique permise
 
 
 class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
@@ -30,9 +31,23 @@ class PostgresEngineStore(LabStoreMixin, PostgresPortfolioStore):
         reason = values.get(REASON_KEY) or None
         return values.get(STATE_KEY, "running"), reason
 
-    def set_engine_state(self, state: str, reason: str | None) -> None:
+    def get_auto_resume(self) -> str | None:
+        with self._read() as conn, conn.cursor() as cur:
+            cur.execute("select value from public.system_info where key = %s", (AUTO_KEY,))
+            row = cur.fetchone()
+        return (row[0] or None) if row else None
+
+    def set_engine_state(
+        self, state: str, reason: str | None, auto_resume: str | None = None
+    ) -> None:
+        # État, motif et marqueur de reprise automatique : une seule transaction.
         with self._connect() as conn, conn.cursor() as cur:
-            for key, value in ((STATE_KEY, state), (REASON_KEY, reason or "")):
+            rows = (
+                (STATE_KEY, state),
+                (REASON_KEY, reason or ""),
+                (AUTO_KEY, auto_resume or ""),
+            )
+            for key, value in rows:
                 cur.execute(
                     "insert into public.system_info (key, value) values (%s, %s) "
                     "on conflict (key) do update set value = excluded.value, updated_at = now()",

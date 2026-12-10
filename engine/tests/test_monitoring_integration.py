@@ -35,6 +35,15 @@ def test_engine_state_round_trip(store):
     assert store.get_engine_state() == ("running", None)
 
 
+def test_auto_resume_marker_round_trip(store):
+    store.set_engine_state("paused", "sources indisponibles", "auto")
+    assert store.get_auto_resume() == "auto"
+    store.set_engine_state("paused", "écart de prix", None)
+    assert store.get_auto_resume() is None
+    store.set_engine_state("running", None)
+    assert store.get_engine_state() == ("running", None)
+
+
 def test_local_command_goes_through_the_queue(store):
     command_id = store.insert_command("emergency_stop")
     pending = [c for c in store.load_pending_commands() if c.id == command_id]

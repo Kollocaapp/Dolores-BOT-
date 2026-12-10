@@ -10,14 +10,25 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from nexus_engine.monitoring.control import EngineControl
-from nexus_engine.monitoring.system_agent import SystemAgent
+from nexus_engine.monitoring.system_agent import Finding, SystemAgent
 from nexus_engine.monitoring.trace import scan_message
 
 SOURCE_ALERT_AFTER = 5  # cycles d'échec avant l'alerte
+# Pauses qui se lèvent seules : elles viennent de données absentes, pas d'un problème de fond.
+AUTO_RESUMABLE = frozenset({"sources_indisponibles", "donnees_obsoletes"})
+AUTO_RESUME_AFTER = 5  # cycles sains consécutifs (≈ 5 min) avant la relance
+AUTO_RESUME_MAX_PER_DAY = 3  # au-delà, seule une relance par un administrateur
+
+
+def _auto_marker(findings: Sequence[Finding]) -> str | None:
+    """« auto » seulement si toutes les causes sont des données absentes."""
+    return "auto" if findings and all(f.scenario in AUTO_RESUMABLE for f in findings) else None
+
+
 LAB_ALERT_AFTER = 2  # cycles horaires du laboratoire en échec avant l'alerte
 log = logging.getLogger("nexus_engine.supervisor")
 SLOW_ITERATION_S = 45  # au-delà, la cadence de 60 s n'est plus tenue de façon sûre
@@ -88,6 +99,9 @@ class Supervisor:
         self._prune_hour: datetime | None = None
         self.clock = clock
         self.iterations = 0
+        self._healthy_streak = 0
+        self._auto_resumes: list[datetime] = []
+        self._auto_capped = False
         self.consecutive_errors = 0
 
     def iterate(self) -> None:
@@ -100,7 +114,15 @@ class Supervisor:
             latest = self.store.latest_minute_times(self.system.sources, self.system.pairs)
             findings = self.system.evaluate(report.issues, latest, now)
             if findings:
-                self.control.halt("paused", "; ".join(f.reason for f in findings), "system")
+                self.control.halt(
+                    "paused",
+                    "; ".join(f.reason for f in findings),
+                    "system",
+                    auto_resume=_auto_marker(findings),
+                )
+                self._healthy_streak = 0
+            else:
+                self._check_auto_resume(report)
             step = self.core.step(now)
             if self.security is not None:
                 for message in self.security.scan():
@@ -133,6 +155,35 @@ class Supervisor:
         if duration > SLOW_ITERATION_S:
             # Une itération trop longue retarde les données : visible dans les journaux.
             log.warning("itération lente", extra={"fields": {"duration_s": duration}})
+
+    def _check_auto_resume(self, report: Any) -> None:
+        """Lève une pause « données » quand les sources sont revenues, après plusieurs cycles
+        sains d'affilée. Une pause pour écart de prix, erreurs répétées ou arrêt n'est jamais
+        levée ici ; un plafond par 24 h évite les allers-retours."""
+        healthy = not any(i.kind == "source_error" for i in report.issues)
+        if not healthy or not self.control.auto_resumable():
+            self._healthy_streak = 0
+            return
+        self._healthy_streak += 1
+        if self._healthy_streak < AUTO_RESUME_AFTER:
+            return
+        now = self.clock()
+        window = now - timedelta(hours=24)
+        self._auto_resumes = [t for t in self._auto_resumes if t > window]
+        if len(self._auto_resumes) >= AUTO_RESUME_MAX_PER_DAY:
+            if not self._auto_capped:  # une seule alerte, pas une par cycle
+                self._auto_capped = True
+                self._safe_alert(
+                    "warning",
+                    "system",
+                    f"Reprise automatique suspendue : {AUTO_RESUME_MAX_PER_DAY} reprises en "
+                    "24 heures. Le moteur reste en pause : reprise par un administrateur.",
+                )
+            return
+        self._auto_capped = False
+        self._auto_resumes.append(now)
+        self._healthy_streak = 0
+        self.control.resume(f"données revenues depuis {AUTO_RESUME_AFTER} cycles sains")
 
     def _trace_scan(self, report: Any, now: datetime) -> None:
         """Trace en direct pour le panel. Une panne ici ne doit jamais gêner le moteur."""

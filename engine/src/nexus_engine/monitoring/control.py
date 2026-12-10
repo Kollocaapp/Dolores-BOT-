@@ -5,7 +5,9 @@
 - paused  : pause automatique (System Agent) ou manuelle ;
 - stopped : arrêt d'urgence.
 En pause ou arrêté, aucun achat n'est décidé ni exécuté ; les sorties (ventes, stop-loss)
-continuent, car elles réduisent le risque. Seul un admin relance le moteur (resume_engine).
+continuent, car elles réduisent le risque. Un admin relance le moteur (resume_engine).
+Exception : une pause « auto » (sources indisponibles, données obsolètes) est levée par le
+superviseur dès que les données sont revenues, voir Supervisor. Toute autre cause la rend manuelle.
 """
 
 from __future__ import annotations
@@ -44,7 +46,11 @@ class Command:
 class ControlStore(Protocol):
     def get_engine_state(self) -> tuple[str, str | None]: ...
 
-    def set_engine_state(self, state: str, reason: str | None) -> None: ...
+    def get_auto_resume(self) -> str | None: ...
+
+    def set_engine_state(
+        self, state: str, reason: str | None, auto_resume: str | None = None
+    ) -> None: ...
 
     def load_pending_commands(self) -> list[Command]: ...
 
@@ -80,21 +86,41 @@ class EngineControl:
     def trading_allowed(self) -> bool:
         return self.state() == RUNNING
 
+    def auto_resumable(self) -> bool:
+        """Vrai si la pause en cours peut être levée par le superviseur (et non par un admin)."""
+        return self.state() == PAUSED and self.store.get_auto_resume() is not None
+
     def alert(self, level: str, source: str, message: str) -> None:
         notified = self.notifier.send(f"NEXUS · {message}")
         self.store.insert_alert(level, source, message, notified)
         log.warning("alerte", extra={"fields": {"level": level, "source": source, "msg": message}})
 
-    def halt(self, state: str, reason: str, source: str) -> bool:
-        """Met le moteur en pause ou à l'arrêt. False s'il l'était déjà (aucune répétition)."""
+    def halt(self, state: str, reason: str, source: str, auto_resume: str | None = None) -> bool:
+        """Met le moteur en pause ou à l'arrêt. False s'il l'était déjà (aucune répétition).
+
+        `auto_resume` : « auto » si le superviseur peut relancer seul (données revenues). Une
+        pause déjà en cours perd ce droit dès qu'une cause non automatique s'y ajoute.
+        """
         current, _ = self.store.get_engine_state()
         if current == state or (current == STOPPED and state == PAUSED):
+            if (
+                current == PAUSED
+                and state == PAUSED
+                and self.store.get_auto_resume()
+                and not auto_resume
+            ):
+                self.store.set_engine_state(PAUSED, reason, None)
+                log.warning("pause rendue manuelle", extra={"fields": {"reason": reason}})
             return False
-        self.store.set_engine_state(state, reason)
+        self.store.set_engine_state(state, reason, auto_resume)
         verb = "arrêté" if state == STOPPED else "mis en pause"
+        suite = (
+            "Reprise automatique dès le retour des données, sinon par un administrateur."
+            if auto_resume
+            else "Reprise par un administrateur."
+        )
         message = (
-            f"Moteur {verb} : {reason}. Plus aucun achat ; ventes et stop-loss maintenus. "
-            "Reprise par un administrateur."
+            f"Moteur {verb} : {reason}. Plus aucun achat ; ventes et stop-loss maintenus. {suite}"
         )
         self.store.commit([Log(JournalEntry(self.clock(), "pause", message))])
         self.alert("critical", source, message)
