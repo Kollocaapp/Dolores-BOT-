@@ -57,3 +57,17 @@
   - `tsc`, vitest (102 tests), `next build` ;
   - captures Playwright à 1440 px, 390 px, sur grand écran 1920 px et avec animations réduites, sans erreur dans la console.
 - **Non vérifié** : Safari réel (le masque du trait de lumière a sa variante `-webkit-`) et lecteur d'écran.
+
+## Mise à jour du 10 décembre 2026 : pause de sources et reprise automatique
+
+- **Constat** : le moteur s'est mis en pause à 08 h 40 UTC, le 10 décembre, parce que Coinbase et Kraken étaient tous deux indisponibles pour BTC/EUR. Les sources sont revenues à 09 h 22, mais la pause ne se levait pas toute seule : un administrateur devait la relancer.
+- **Cycle du laboratoire de 09 h manqué** : le laboratoire ne tourne qu'en marche (`_run_lab`). Une pause l'arrête donc aussi. Ce n'est pas une panne du laboratoire, et il n'a aucun effet sur les décisions. Comportement conservé.
+- **Reprise automatique** :
+  - une pause « données » (`sources_indisponibles`, `donnees_obsoletes`) porte le marqueur `engine.auto_resume = auto` ;
+  - le superviseur la lève après 5 cycles sains d'affilée (≈ 5 min) : aucune source en erreur, aucune donnée obsolète, aucun écart ;
+  - au plus 3 reprises par 24 h. Au-delà, une seule alerte et la pause reste manuelle ;
+  - une pause pour écart de prix (`cours_incoherents`), erreurs répétées ou arrêt n'est jamais levée seule. Une telle cause qui s'ajoute à une pause « données » la rend manuelle ;
+  - une relance par un administrateur efface le marqueur.
+- **Limite** : la pause déjà en cours le 10 décembre n'a pas le marqueur (elle a été posée avant ce changement). Elle reste à relancer une fois à la main, depuis le panel.
+- **Vérifié** : 7 tests dédiés (`engine/tests/test_reprise_auto.py`), la suite complète (303 réussis), la migration et la RLS sur une base PostgreSQL locale, et le test de l'état dans la base.
+- **Décision à prendre** : étendre la reprise automatique aux pauses pour écart de prix, une fois que la tolérance CoinGecko et la règle de retour à la normale seront fixées.
