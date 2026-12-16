@@ -11,6 +11,7 @@ from nexus_engine.backtest.simulation import Strategy
 from nexus_engine.backtest.strategies import (
     BollingerReversion,
     ChandelierExit,
+    ConfirmedSma,
     DonchianBreakout,
     MacdCrossover,
     Momentum,
@@ -23,7 +24,10 @@ from nexus_engine.backtest.strategies import (
     VolatilityStop,
 )
 
-CHAMPION_ID = "sma_20_50"  # la stratégie qui pilote réellement les portefeuilles fictifs
+# La stratégie qui pilote réellement les portefeuilles fictifs : 20/50 + filtre de tendance 200 h
+# (NEXUS_SMA_TREND, 200 par défaut). Corrigé le 16 décembre 2026 : le champion désignait la version
+# sans filtre, qui ne tourne pas en réel.
+CHAMPION_ID = "sma_20_50_tendance"
 
 
 @dataclass(frozen=True)
@@ -204,6 +208,22 @@ VARIANTS: tuple[Variant, ...] = (
         ),
         build=lambda closes: VolatilityStop(SmaCrossover(closes, fast=20, slow=50), closes),
         warmup=52,
+    ),
+    # Ajoutée le 16 décembre 2026, figée AVANT lecture de ses résultats : motif = les 4 positions
+    # réelles ont toutes été ouvertes sur des croisements à écart quasi nul, et les frais d'un
+    # aller-retour (~1,4 %) dépassent ce que ces croisements rapportent. Seuil posé a priori.
+    Variant(
+        id="sma_20_50_confirme",
+        label="20/50 + tendance + achat confirmé",
+        family="sma",
+        params={"fast": 20, "slow": 50, "trend": 200, "min_gap_pct": "0.25", "window": 24},
+        explanation=(
+            "Le champion, mais l'achat attend une confirmation : dans les 24 h après le "
+            "croisement, l'écart entre les moyennes doit atteindre 0,25 %. Écarte les faux "
+            "croisements, qui coûtent des frais sans rien rapporter."
+        ),
+        build=lambda closes: ConfirmedSma(closes, fast=20, slow=50, trend=200),
+        warmup=202,
     ),
     # Méthodes issues de la recherche (3 décembre 2026), figées avant lecture des résultats.
     Variant(

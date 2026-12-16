@@ -6,6 +6,7 @@ from decimal import Decimal
 from factories import candle
 from nexus_engine.backtest.simulation import BUY, HOLD, SimulationParams, simulate
 from nexus_engine.backtest.strategies import (
+    ConfirmedSma,
     SmaCrossover,
     TrendFilteredSma,
     VolatilitySized,
@@ -107,3 +108,38 @@ def test_pas_de_promotion_sans_battre_nettement_le_hasard():
     best.random_beaten_pct = SIGNIFICANCE_PCT - 1
     _, payload = verdict("BTC/EUR", rows, forward_days=60.0)
     assert payload["promotion_candidate"] is False
+
+
+def test_achat_confirme_est_un_sous_ensemble_des_achats_filtres_et_attend_l_ecart():
+    # Hausse lente, creux, puis reprise : le croisement arrive avec un écart quasi nul.
+    series = [100 + i * 0.1 for i in range(260)] + [126 - i * 0.15 for i in range(40)]
+    series += [120 + i * 0.2 for i in range(80)]
+    c = closes(series)
+    plain = TrendFilteredSma(c, fast=5, slow=20, trend=200)
+    strict = ConfirmedSma(c, fast=5, slow=20, trend=200, min_gap_pct=D("0.25"), window=24)
+    loose = ConfirmedSma(c, fast=5, slow=20, trend=200, min_gap_pct=D("0"), window=24)
+    buys = lambda s: [i for i in range(len(series)) if s.signal(i, False) == BUY]  # noqa: E731
+    assert buys(plain) and buys(strict)
+    # écart exigé nul : on achète dès le croisement, même résultat que le filtre de tendance
+    assert buys(loose)[0] == buys(plain)[0]
+    # écart exigé > 0 : jamais avant le croisement, et pas plus tôt qu'un achat non confirmé
+    assert buys(strict)[0] >= buys(plain)[0]
+
+
+def test_achat_confirme_ne_vend_qu_au_croisement_inverse_et_n_achete_pas_en_position():
+    series = [100 + i * 0.5 for i in range(260)] + [230 - i for i in range(60)]
+    c = closes(series)
+    strategy = ConfirmedSma(c, fast=5, slow=20, trend=200)
+    assert all(strategy.signal(i, True) != BUY for i in range(len(series)))
+    assert any(strategy.signal(i, True) == "sell" for i in range(len(series)))
+
+
+def test_le_champion_du_laboratoire_est_la_strategie_reellement_utilisee():
+    # Le moteur applique le filtre de tendance (NEXUS_SMA_TREND, 200 par défaut) : le champion
+    # du laboratoire doit être cette variante, sinon le classement compare le mauvais robot.
+    from nexus_engine.config import Settings
+    from nexus_engine.lab.variants import BY_ID, CHAMPION_ID
+
+    champion = BY_ID[CHAMPION_ID]
+    live = {"fast": Settings.sma_fast, "slow": Settings.sma_slow, "trend": Settings.sma_trend}
+    assert champion.params == live

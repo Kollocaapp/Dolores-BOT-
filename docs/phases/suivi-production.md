@@ -71,3 +71,17 @@
 - **Limite** : la pause déjà en cours le 10 décembre n'a pas le marqueur (elle a été posée avant ce changement). Elle reste à relancer une fois à la main, depuis le panel.
 - **Vérifié** : 7 tests dédiés (`engine/tests/test_reprise_auto.py`), la suite complète (303 réussis), la migration et la RLS sur une base PostgreSQL locale, et le test de l'état dans la base.
 - **Décision à prendre** : étendre la reprise automatique aux pauses pour écart de prix, une fois que la tolérance CoinGecko et la règle de retour à la normale seront fixées.
+
+## 16 décembre 2026 — tour de vérification et premières corrections
+
+**Constat (lecture seule sur la production).**
+- Valeur du portefeuille : 967,95 € (−3,2 %), stable depuis le 14 décembre 13 h, aucune position ouverte, aucun achat depuis.
+- 4 positions fermées, toutes perdantes (≈ −32 € au total). Les 4 achats viennent de croisements à écart quasi nul (confiance 0,02 à 0,28, écart 0,01 à 0,14 %), 3 sorties sur croisement inverse, 1 sur stop-loss. Les frais (≈ 1,15 € par jambe, coût d'aller-retour ≈ 1,4 %) pèsent autant que les pertes.
+- Laboratoire (dernier cycle, 2 paires × 30 variantes) : les méthodes à rotation lente (momentum 30 j, Turtle 20 j/55 j, régime 60 j) sont proches de zéro en test hors échantillon, les méthodes rapides perdent 8 à 10 %. Mais ces méthodes ne font que 1 à 6 trades : trop peu pour conclure. Pas de changement de stratégie en réel sur cette base.
+- Moteur : état `running`, pas d'alerte ouverte.
+
+**Défaut trouvé.** Le moteur applique le filtre de tendance 200 h (`NEXUS_SMA_TREND`), mais le laboratoire désignait comme « champion » la variante `sma_20_50` sans filtre. Le classement, la référence « hasard » (calée sur le rythme du champion) et la règle de promotion comparaient donc le mauvais robot. Corrigé : le champion est `sma_20_50_tendance`, avec un test qui compare ses paramètres à ceux du moteur.
+
+**Nouvelle variante, figée avant lecture de ses résultats** : `sma_20_50_confirme` (20/50 + tendance 200 h + achat confirmé). Au moment d'un croisement l'écart est presque nul ; l'achat n'est pris que si, dans les 24 h qui suivent, l'écart atteint 0,25 %. Seuil et fenêtre posés a priori, jamais ajustés sur le passé. Elle ne pilote aucune décision : le laboratoire la jugera sur la fenêtre de 15 jours, et la promotion reste humaine.
+
+**Non fait volontairement.** Aucun changement de la stratégie réelle, aucune migration, aucun déploiement.

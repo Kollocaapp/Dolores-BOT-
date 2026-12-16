@@ -295,6 +295,48 @@ class TrendFilteredSma:
         return decision
 
 
+class ConfirmedSma:
+    """20/50 + filtre de tendance, avec achat confirmé. Au moment exact d'un croisement l'écart
+    entre les moyennes est presque nul : c'est du bruit, et l'aller-retour coûte déjà environ
+    1,4 % de frais. On n'achète donc que si, dans les `window` heures qui suivent un croisement
+    haussier, l'écart atteint `min_gap_pct` % (et que le prix reste au-dessus de la tendance).
+    La vente reste le croisement inverse."""
+
+    name = "sma_confirmed"
+
+    def __init__(
+        self,
+        closes: Sequence[Decimal],
+        fast: int = 20,
+        slow: int = 50,
+        trend: int = 200,
+        min_gap_pct: Decimal = Decimal("0.25"),
+        window: int = 24,
+    ) -> None:
+        self.base = TrendFilteredSma(closes, fast=fast, slow=slow, trend=trend)
+        self.sma = self.base.base
+        self.closes = list(closes)
+        self.min_gap_pct = min_gap_pct
+        self.window = window
+
+    def signal(self, index: int, in_position: bool) -> str:
+        if in_position:
+            return SELL if self.sma.signal(index, True) == SELL else HOLD
+        fast_now, slow_now = self.sma.fast[index], self.sma.slow[index]
+        trend_now = self.base.trend[index]
+        if fast_now is None or slow_now is None or trend_now is None:
+            return HOLD
+        if fast_now <= slow_now or self.closes[index] <= trend_now:
+            return HOLD
+        with decimal.localcontext(DECIMAL_CONTEXT):
+            gap = (fast_now - slow_now) / slow_now * 100
+        if gap < self.min_gap_pct:
+            return HOLD
+        start = max(self.sma.slow_period, index - self.window)
+        crossed = any(self.sma.signal(j, False) == BUY for j in range(start, index + 1))
+        return BUY if crossed else HOLD
+
+
 class VolatilitySized:
     """Même signal que la stratégie de base, mais la taille de position diminue quand le marché
     est agité : 20 % du capital au plus, réduit selon la volatilité récente (jamais augmenté)."""
