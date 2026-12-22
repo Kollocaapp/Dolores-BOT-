@@ -13,10 +13,11 @@
   --nx-amber: #fbbf24;
 }
 
+/* le fond est sur <html> : les halos de body::before (z-index -1) restent ainsi visibles */
+html { background: var(--nx-bg); }
+
 body {
   color: #e5e9f2;
-  background: var(--nx-bg);
-  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -196,3 +197,97 @@ body {
 a, button, summary, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: rgba(52, 211, 153, 0.15); }
 h1, h2, h3 { text-wrap: balance; scroll-margin-top: 5rem; }
 @media (pointer: fine) { html { overscroll-behavior: none; } }
+
+/* ====================================================================================
+   Habillage « salle de contrôle » : fond animé, verre, lumière. Tout est décoratif et
+   s'arrête avec « moins d'animations ».
+   ==================================================================================== */
+body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+/* aurore : trois halos qui dérivent lentement (transform seul : peu coûteux) */
+body::before {
+  inset: -20%;
+  background:
+    radial-gradient(38% 34% at 18% 22%, rgb(16 185 129 / 0.17), transparent 70%),
+    radial-gradient(34% 30% at 82% 18%, rgb(139 92 246 / 0.16), transparent 70%),
+    radial-gradient(40% 34% at 62% 88%, rgb(14 165 233 / 0.12), transparent 70%);
+  animation: nx-aurora 26s ease-in-out infinite alternate;
+}
+/* grille fine, estompée vers le bas */
+body::after {
+  background-image: linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 10%, transparent 75%);
+}
+@keyframes nx-aurora { from { transform: translate3d(-3%, -2%, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.12); } }
+
+.nx-glass {
+  position: relative;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.014));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 18px 40px -24px rgb(0 0 0 / 0.9);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+}
+/* liseré lumineux sur le bord haut */
+.nx-glass::before {
+  content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(110 231 183 / 0.55), transparent); opacity: 0.6;
+}
+@media (hover: hover) {
+  .nx-glass:hover { border-color: rgb(110 231 183 / 0.28); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 22px 46px -22px rgb(16 185 129 / 0.28); }
+}
+
+/* entrée en cascade des blocs d'une page */
+.nx-stagger > * { animation: nx-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.nx-stagger > :nth-child(2) { animation-delay: 0.06s; }
+.nx-stagger > :nth-child(3) { animation-delay: 0.12s; }
+.nx-stagger > :nth-child(4) { animation-delay: 0.18s; }
+.nx-stagger > :nth-child(5) { animation-delay: 0.24s; }
+.nx-stagger > :nth-child(n + 6) { animation-delay: 0.3s; }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(14px) scale(0.99); } to { opacity: 1; transform: none; } }
+
+/* grand chiffre du solde : dégradé lumineux */
+.nx-balance {
+  background: linear-gradient(100deg, #fff 20%, #a7f3d0 45%, #c4b5fd 60%, #fff 85%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: nx-shine 7s linear infinite;
+  filter: drop-shadow(0 0 18px rgb(52 211 153 / 0.25));
+}
+@keyframes nx-shine { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+
+/* orbe d'état : anneaux qui s'éloignent */
+.nx-orb { position: relative; }
+.nx-orb::before, .nx-orb::after {
+  content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 1px solid var(--orb, #34d399);
+  animation: nx-orbit 2.8s ease-out infinite; pointer-events: none;
+}
+.nx-orb::after { animation-delay: 1.4s; }
+@keyframes nx-orbit { from { transform: scale(1); opacity: 0.55; } to { transform: scale(1.9); opacity: 0; } }
+
+/* courbes : le trait se dessine, l'aire apparaît, le dernier point bat */
+.nx-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: nx-draw 1.3s cubic-bezier(0.3, 0.6, 0.2, 1) forwards; }
+@keyframes nx-draw { to { stroke-dashoffset: 0; } }
+.nx-fade { animation: nx-fade 1.2s ease 0.4s both; }
+@keyframes nx-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* squelette de chargement */
+.nx-skel { position: relative; overflow: hidden; border-radius: 1rem; background: rgb(255 255 255 / 0.04); }
+.nx-skel::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+  animation: nx-sweep 1.4s ease-in-out infinite;
+}
+@keyframes nx-sweep { to { transform: translateX(100%); } }
+
+/* bannière d'arrêt / pause : bord qui respire */
+.nx-banner { animation: nx-banner 2.6s ease-in-out infinite; }
+@keyframes nx-banner { 0%, 100% { box-shadow: 0 0 0 0 rgb(251 191 36 / 0); } 50% { box-shadow: 0 0 28px -6px rgb(251 191 36 / 0.45); } }
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, .nx-stagger > *, .nx-balance, .nx-orb::before, .nx-orb::after, .nx-draw, .nx-fade, .nx-skel::after, .nx-banner { animation: none; }
+  .nx-draw { stroke-dashoffset: 0; }
+  .nx-orb::before, .nx-orb::after { display: none; }
+}

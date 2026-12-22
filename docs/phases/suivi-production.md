@@ -85,3 +85,13 @@
 **Nouvelle variante, figée avant lecture de ses résultats** : `sma_20_50_confirme` (20/50 + tendance 200 h + achat confirmé). Au moment d'un croisement l'écart est presque nul ; l'achat n'est pris que si, dans les 24 h qui suivent, l'écart atteint 0,25 %. Seuil et fenêtre posés a priori, jamais ajustés sur le passé. Elle ne pilote aucune décision : le laboratoire la jugera sur la fenêtre de 15 jours, et la promotion reste humaine.
 
 **Non fait volontairement.** Aucun changement de la stratégie réelle, aucune migration, aucun déploiement.
+
+## 22 décembre 2026 — pause silencieuse, habillage du panel
+
+**Constat.** Moteur en pause depuis le 19 décembre 17 h 29 (écart de 1,406 % entre Coinbase et Kraken sur ETH/EUR). Aucun écart enregistré depuis le 20 décembre. Valeur : 975,70 €, aucune position ouverte.
+
+**Défaut.** La pause de 16 h 23 (données obsolètes) annonçait une reprise automatique ; l'écart de prix de 17 h 29 l'a rendue manuelle sans alerte ni ligne au journal. Corrigé : le changement est journalisé et alerté. La règle ne change pas, la relance reste à un administrateur.
+
+**Laboratoire.** Il continue désormais pendant une pause (il ne passe aucun ordre) et s'arrête avec l'arrêt d'urgence.
+
+**Panel.** Bannière de pause ou d'arrêt avec bouton de relance, fond animé, cartes en verre, courbes animées, squelette de chargement, scène des agents chargée en différé (accueil : 229 → 194 kB au premier chargement).

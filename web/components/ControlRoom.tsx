@@ -1,10 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AgentDesk } from "@/components/AgentDesk";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { Clock } from "@/components/Clock";
+import { StateBanner } from "@/components/StateBanner";
 import { AreaChart } from "@/components/EquityChart";
 import { Info } from "@/components/Info";
 import { useLiveTicker } from "@/components/LiveTicker";
@@ -31,6 +32,12 @@ import {
   summarize,
 } from "@/lib/views";
 
+// La scène animée (GSAP) est le plus gros morceau : chargée après le reste de la page.
+const AgentDesk = dynamic(() => import("@/components/AgentDesk").then((m) => m.AgentDesk), {
+  ssr: false,
+  loading: () => <div className="nx-skel min-h-[18rem] flex-1" aria-hidden />,
+});
+
 const TEXT: Record<Tone, string> = { ok: "text-emerald-400", warn: "text-amber-300", alert: "text-red-400", neutral: "text-neutral-200" };
 const DOT: Record<Tone, string> = { ok: "bg-emerald-400", warn: "bg-amber-400", alert: "bg-red-400", neutral: "bg-neutral-500" };
 const signTone = (v: number | null | undefined): Tone => (v == null || v === 0 ? "neutral" : v > 0 ? "ok" : "alert");
@@ -46,7 +53,7 @@ function useNow(): Date {
 
 function Panel({ title, info, aside, children, className = "" }: { title: string; info?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`flex min-h-0 flex-col rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.045] to-white/[0.012] p-3.5 ${className}`}>
+    <section className={`nx-glass flex min-h-0 flex-col rounded-2xl p-3.5 ${className}`}>
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <h2 className="text-[0.68rem] font-semibold tracking-[0.14em] text-neutral-400 uppercase">
           {title}
@@ -147,9 +154,12 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
   const change24 = curve24.length > 1 && equity != null ? equity - (curve24[0]?.equity ?? equity) : null;
 
   const header = (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/10 bg-gradient-to-r from-emerald-400/[0.06] via-white/[0.02] to-white/[0.04] px-4 py-3">
+    <div className="nx-glass flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl px-4 py-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-neutral-800 to-black">
+        <span
+          className="nx-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-neutral-800 to-black"
+          style={{ "--orb": engineTone === "ok" ? "#34d399" : engineTone === "warn" ? "#fbbf24" : "#f87171" } as React.CSSProperties}
+        >
           <span className={`h-3 w-3 rounded-full ${DOT[engineTone]} ${engineTone === "ok" ? "nx-blink" : ""}`} />
         </span>
         <div className="min-w-0">
@@ -172,7 +182,7 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
         </span>
         <div className="text-right">
           <p className="text-[0.6rem] tracking-[0.2em] text-neutral-500 uppercase">Solde fictif</p>
-          <p className="mono text-2xl leading-tight font-bold text-white sm:text-3xl">
+          <p className="mono nx-balance text-3xl leading-tight font-bold sm:text-4xl">
             <AnimatedNumber value={equity} format={formatEuro} />
           </p>
         </div>
@@ -337,11 +347,18 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
     </Panel>
   );
 
+  const banner = (
+    <StateBanner state={control.state} reason={control.reason} since={data.info.find((r) => r.key === "engine.state")?.updated_at ?? null} canResume={!wall} />
+  );
+
   // ===================== grand écran ============================================================
   if (wall) {
     return (
       <div className="grid h-full min-h-0 grid-cols-1 gap-[clamp(6px,0.7vw,14px)] landscape:lg:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto]">
-        {header}
+        <div className="space-y-2">
+          {header}
+          {banner}
+        </div>
         {label(<>8 agents · 1 cœur<span className="hidden sm:inline"> · signaux en direct</span></>, <span className={sourcesOk === 3 ? "text-emerald-400" : "text-amber-300"}>{sourcesOk}/3 sources</span>)}
         <section className="flex min-h-[45vh] flex-col rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-[clamp(6px,0.8vw,16px)] landscape:lg:min-h-0">{desk}</section>
         {label(`Graphiques · ${PAIRS.length} cryptos · 1 h`, "en surveillance")}
@@ -357,8 +374,9 @@ export function ControlRoom({ data, variant = "page" }: { data: ControlRoomData;
 
   // ===================== page ===================================================================
   return (
-    <div className="space-y-3">
+    <div className="nx-stagger space-y-3">
       {header}
+      {banner}
       {label(<>8 agents · 1 cœur<span className="hidden sm:inline"> · signaux en direct</span></>, <span className={sourcesOk === 3 ? "text-emerald-400" : "text-amber-300"}>{sourcesOk}/3 sources</span>)}
       <section className="rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-2 sm:p-4">{desk}</section>
       {label(`Graphiques · ${PAIRS.length} cryptos · 1 h`, "en surveillance")}

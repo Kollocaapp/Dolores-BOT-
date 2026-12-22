@@ -119,6 +119,15 @@ def test_cause_non_automatique_qui_s_ajoute_rend_la_pause_manuelle():
     assert rig.state == PAUSED
 
 
+def test_pause_devenue_manuelle_est_signalee_une_seule_fois():
+    rig = Rig()
+    rig.outage()
+    for _ in range(6):
+        rig.cycle([deviation()])
+    notices = [m for m in rig.messages() if "devient manuelle" in m]
+    assert len(notices) == 1 and "administrateur" in notices[0]
+
+
 def test_plafond_de_reprises_par_24_heures_puis_relance_manuelle():
     rig = Rig()
     for _ in range(AUTO_RESUME_MAX_PER_DAY):

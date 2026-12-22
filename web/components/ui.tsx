@@ -27,7 +27,7 @@ export function PageHeader({ title, description }: { title: string; description?
 
 export function Card({ title, children, aside, info }: { title?: string; children: ReactNode; aside?: ReactNode; info?: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 shadow-lg shadow-black/20 backdrop-blur">
+    <section className="nx-glass rounded-2xl p-4">
       {title || aside ? (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title ? <h2 className="text-xs font-semibold tracking-wider text-neutral-400 uppercase">
@@ -55,7 +55,18 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 }
 
 export function Loading() {
-  return <p role="status" className="text-sm text-neutral-400">Chargement…</p>;
+  return (
+    <div role="status" className="space-y-3">
+      <span className="sr-only">Chargement…</span>
+      <div className="nx-skel h-20" />
+      <div className="nx-skel h-64" />
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="nx-skel h-32" />
+        <div className="nx-skel h-32" />
+        <div className="nx-skel h-32" />
+      </div>
+    </div>
+  );
 }
 
 export function ErrorNote({ message }: { message: string }) {

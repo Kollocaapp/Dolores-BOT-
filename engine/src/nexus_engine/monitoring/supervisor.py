@@ -232,8 +232,10 @@ class Supervisor:
             log.warning("bilan quotidien en échec", extra={"fields": {"error": type(exc).__name__}})
 
     def _run_lab(self) -> None:
-        """Laboratoire : un cycle par heure. Une panne ici ne doit jamais gêner le moteur."""
-        if self.lab is None or self.control.state() != "running":
+        """Laboratoire : un cycle par heure. Il ne passe aucun ordre, donc il continue pendant une
+        pause (les preuves s'accumulent) ; il s'arrête avec l'arrêt d'urgence. Une panne ici ne
+        doit jamais gêner le moteur."""
+        if self.lab is None or self.control.state() == "stopped":
             return
         hour = self.clock().replace(minute=0, second=0, microsecond=0)
         if self._lab_hour == hour:

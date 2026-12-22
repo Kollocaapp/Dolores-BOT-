@@ -110,7 +110,13 @@ class EngineControl:
                 and not auto_resume
             ):
                 self.store.set_engine_state(PAUSED, reason, None)
-                log.warning("pause rendue manuelle", extra={"fields": {"reason": reason}})
+                # La reprise automatique annoncée n'aura pas lieu : il faut le dire.
+                message = (
+                    f"La pause devient manuelle : {reason}. Elle ne sera plus levée "
+                    "automatiquement. Reprise par un administrateur."
+                )
+                self.store.commit([Log(JournalEntry(self.clock(), "pause", message))])
+                self.alert("critical", source, message)
             return False
         self.store.set_engine_state(state, reason, auto_resume)
         verb = "arrêté" if state == STOPPED else "mis en pause"
