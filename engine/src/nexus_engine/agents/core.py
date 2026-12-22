@@ -101,6 +101,7 @@ class NexusCore:
         max_data_age_s: int = MAX_DATA_AGE_S,
         trading_allowed: Callable[[], bool] | None = None,
         trend: int | None = None,
+        breakout: tuple[int, int] | None = None,
     ) -> None:
         if not Decimal("0") < daily_loss_pct < 100:
             raise ValueError("la perte journalière maximale doit être entre 0 et 100 %")
@@ -110,7 +111,8 @@ class NexusCore:
         self.slow = slow
         self.source = source
         self.trend = trend
-        self.market = MarketAgent(fast, slow, trend)
+        self.breakout = breakout
+        self.market = MarketAgent(fast, slow, trend, breakout)
         self.buy = BuyAgent()
         self.sell = SellAgent()
         self.risk = RiskAgent(params, daily_loss_pct, max_data_age_s)
@@ -138,7 +140,7 @@ class NexusCore:
             for pair in self.pairs
         }
         signals = {
-            pair: self.market.analyze(pair, views[pair], self._trend_closes(pair, end))
+            pair: self.market.analyze(pair, views[pair], self._trend_closes(pair, end, views[pair]))
             for pair in self.pairs
         }
 
@@ -315,18 +317,28 @@ class NexusCore:
                 "trace du cycle impossible", extra={"fields": {"error": type(exc).__name__}}
             )
 
-    def _trend_closes(self, pair: str, end: datetime) -> list[Decimal] | None:
-        """Clôtures horaires pour la moyenne de tendance, lues dans la table horaire (tenue à
-        jour par le laboratoire). None si le stockage ne la fournit pas."""
-        if self.trend is None or not hasattr(self.store, "lab_candles"):
+    def _trend_closes(self, pair: str, end: datetime, view: MarketView) -> list[Decimal] | None:
+        """Clôtures horaires pour la moyenne de tendance ou le canal de cassure, lues dans la
+        table horaire (tenue à jour par le laboratoire). None si le stockage ne la fournit pas.
+        En mode cassure, les heures récentes viennent des minutes (la table peut retarder)."""
+        needed = self.breakout[0] if self.breakout else self.trend
+        if needed is None or not hasattr(self.store, "lab_candles"):
             return None
         try:
             stop = floor_hour(end)
-            rows = self.store.lab_candles(pair, stop - (self.trend + 6) * HOUR, stop)
-        except Exception as exc:  # la lecture échoue : pas de filtre calculable, donc pas d'achat
+            rows = self.store.lab_candles(pair, stop - (needed + 6) * HOUR, stop)
+        except Exception as exc:  # la lecture échoue : rien de calculable, donc pas d'achat
             log.warning("tendance indisponible", extra={"fields": {"error": type(exc).__name__}})
             return []
-        return [c.close for c in rows]
+        if self.breakout is None or not view.hours:
+            return [c.close for c in rows]
+        first = view.hours[0].open_time
+        older = [c for c in rows if c.open_time < first]
+        recent = [h.close for h in view.hours]
+        if not older or older[-1].open_time < first - HOUR:
+            log.warning("historique horaire en retard", extra={"fields": {"pair": pair}})
+            return recent  # trop court pour le canal : aucun achat
+        return [c.close for c in older] + recent
 
     # --- utilitaires ----------------------------------------------------------------------
 

@@ -17,6 +17,9 @@ export type CyclePair = {
   explanation: string;
   fast_sma: string | null;
   slow_sma: string | null;
+  last_close?: string | null;
+  breakout_high?: string | null;
+  breakout_low?: string | null;
 };
 export type CyclePayload = {
   pairs: Record<string, CyclePair>;

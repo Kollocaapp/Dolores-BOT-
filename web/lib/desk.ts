@@ -45,7 +45,8 @@ export function deskLine(agent: string, ctx: DeskContext): DeskLine {
         const s = crossoverState(cycle?.pairs[p]);
         return s.spreadPct == null ? `${short(p)} —` : `${short(p)} ${pct(s.spreadPct)}`;
       });
-      return { text: `écart ${parts.join(" · ")}`, tone: "neutral" };
+      const breakout = ctx.pairs.some((p) => cycle?.pairs[p]?.breakout_high);
+      return { text: `${breakout ? "distance à l'achat" : "écart"} ${parts.join(" · ")}`, tone: "neutral" };
     }
     case "buy": {
       const buying = ctx.pairs.filter((p) => cycle?.pairs[p]?.signal === "buy");
@@ -54,7 +55,8 @@ export function deskLine(agent: string, ctx: DeskContext): DeskLine {
       if (filtered.length) return { text: `filtre 200 h · ${filtered.map(short).join(", ")} sous la moyenne`, tone: "warn" };
       const near = ctx.pairs.filter((p) => crossoverState(cycle?.pairs[p]).headline === "Proche d'un achat");
       if (near.length) return { text: `proche d'un achat · ${near.map(short).join(", ")}`, tone: "warn" };
-      return { text: "aucun achat : pas de croisement", tone: "neutral" };
+      const cut = ctx.pairs.some((p) => cycle?.pairs[p]?.breakout_high);
+      return { text: `aucun achat : pas de ${cut ? "cassure" : "croisement"}`, tone: "neutral" };
     }
     case "sell": {
       const selling = ctx.pairs.filter((p) => cycle?.pairs[p]?.signal === "sell");

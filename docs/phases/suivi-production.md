@@ -95,3 +95,21 @@
 **Laboratoire.** Il continue désormais pendant une pause (il ne passe aucun ordre) et s'arrête avec l'arrêt d'urgence.
 
 **Panel.** Bannière de pause ou d'arrêt avec bouton de relance, fond animé, cartes en verre, courbes animées, squelette de chargement, scène des agents chargée en différé (accueil : 229 → 194 kB au premier chargement).
+
+## 22 décembre 2026 — changement de stratégie : cassure sur 20 jours
+
+**Demande.** « Améliore les stratégies. »
+
+**Méthode.** Bougies horaires publiques Binance BTC/EUR et ETH/EUR, 2020 à novembre 2026, moteur de simulation du projet (frais 0,6 %, glissement 0,1 %, position 20 %, stop 5 %). 36 méthodes comparées ; les 4 nouvelles (signaux quotidiens) ont été définies avant de voir les résultats.
+
+| Méthode | Total BTC / ETH | Pire baisse |
+|---|---|---|
+| Ancienne : 20/50 + filtre 200 h | −55 % / −49 % | 56 % / 52 % |
+| Nouvelle : cassure 20 j / 10 j (`turtle_20j`) | +49 % / +77 % | 15 % / 13 % |
+| Acheter et garder (20 %) | +143 % / +179 % | 51 % / 69 % |
+
+`turtle_20j` reste positive avec des frais doublés (+27 % / +49 %) et pour des durées voisines (10 à 40 jours). Sur 2024-2026 : +12 % / +14 %.
+
+**Limites.** Choisie après comparaison de 36 méthodes (biais de sélection) ; `turtle_55j` et des méthodes quotidiennes font aussi bien ou mieux, mais avec une baisse plus forte. Données Binance, le moteur utilise Coinbase. Le passé ne garantit rien, et acheter et garder a rapporté davantage, avec bien plus de risque. Peu d'ordres : environ 4 à 5 allers-retours par an et par paire.
+
+**Réglage.** `NEXUS_STRATEGY=cassure` (défaut) ; `moyennes` rétablit l'ancienne.

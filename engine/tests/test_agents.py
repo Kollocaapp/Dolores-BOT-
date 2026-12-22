@@ -6,17 +6,19 @@ from decimal import Decimal
 
 import pytest
 
+from factories import candle
 from fakes import FakeStore
 from nexus_engine.agents.market import MarketAgent
 from nexus_engine.agents.orders import BuyAgent, SellAgent
 from nexus_engine.agents.portfolio_agent import PortfolioAgent
 from nexus_engine.agents.risk import RiskAgent, RiskApproval, RiskContext
 from nexus_engine.agents.strategy import StrategyAgent
-from nexus_engine.market.aggregate import build_view
+from nexus_engine.market.aggregate import MarketView, build_view
 from nexus_engine.portfolio.model import FILLED, PENDING, Order, Portfolio, Position
 from test_portfolio import PAIR, PARAMS, T0, flat_hours, stop_scenario_store, trader_for
 
 D = Decimal
+BUY, SELL, HOLD = "buy", "sell", "hold"
 NOW = T0 + timedelta(hours=11, minutes=1)
 
 
@@ -337,3 +339,16 @@ def test_filtre_ne_bloque_jamais_une_vente():
 def test_moyenne_de_tendance_plus_longue_que_la_lente():
     with pytest.raises(ValueError):
         MarketAgent(3, 6, trend=5)
+
+
+def test_cassure_achete_au_dessus_du_plus_haut_et_vend_sous_le_plus_bas():
+    agent = MarketAgent(2, 3, breakout=(10, 5))
+    flat = [Decimal("100")] * 10
+    hours = [candle(i, o="100") for i in range(4)]
+    view = MarketView(minutes=[], hours=hours, hour_open={}, price=None)
+    assert agent.analyze("BTC/EUR", view, [*flat, Decimal("101")]).signal == BUY
+    assert agent.analyze("BTC/EUR", view, [*flat, Decimal("99")]).signal == SELL
+    inside = agent.analyze("BTC/EUR", view, [*flat, Decimal("100")])
+    assert inside.signal == HOLD and inside.breakout_high == Decimal("100")
+    short = agent.analyze("BTC/EUR", view, [Decimal("100")] * 3 + [Decimal("200")])
+    assert short.signal == HOLD  # pas assez d'historique : jamais d'achat
