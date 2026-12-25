@@ -24,10 +24,10 @@ from nexus_engine.backtest.strategies import (
     VolatilityStop,
 )
 
-# La stratégie qui pilote réellement les portefeuilles fictifs : 20/50 + filtre de tendance 200 h
-# (NEXUS_SMA_TREND, 200 par défaut). Corrigé le 16 décembre 2026 : le champion désignait la version
-# sans filtre, qui ne tourne pas en réel.
-CHAMPION_ID = "sma_20_50_tendance"
+# La stratégie qui pilote réellement les portefeuilles fictifs (NEXUS_STRATEGY, « cassure » par
+# défaut : Turtle 20 jours). Changée le 22 décembre 2026 après un backtest 2020-2026 : la
+# version 20/50 + filtre perdait environ la moitié du capital, voir docs/phases/suivi-production.md.
+CHAMPION_ID = "turtle_20j"
 
 
 @dataclass(frozen=True)

@@ -62,7 +62,7 @@ function Frame({ children }: { children: ReactNode }) {
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
-                isActive(item.href) ? "bg-emerald-400/12 text-emerald-200 ring-1 ring-emerald-300/25" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
+                isActive(item.href) ? "bg-gradient-to-r from-emerald-400/20 to-violet-400/10 text-emerald-100 ring-1 ring-emerald-300/30 shadow-[0_0_22px_-8px_rgb(52_211_153)]" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
               }`}
             >
               <Icon d={item.icon} />
@@ -113,7 +113,9 @@ function Frame({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      <main id="contenu" tabIndex={-1} className="focus:outline-none mx-auto max-w-[1800px] px-4 py-6 lg:px-8">{children}</main>
+      <main id="contenu" tabIndex={-1} className="focus:outline-none mx-auto max-w-[1800px] px-4 py-6 lg:px-8">
+        <div key={pathname} className="nx-stagger">{children}</div>
+      </main>
       <footer className="mx-auto max-w-[1800px] px-4 pb-8 text-xs text-neutral-500 lg:px-8">
         Fonds fictifs uniquement. Aucun ordre réel n&apos;est passé. Les performances simulées ne garantissent aucun résultat futur.
       </footer>

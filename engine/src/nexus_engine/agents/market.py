@@ -37,6 +37,8 @@ class MarketSignal:
     slow_sma: Decimal | None
     explanation: str
     since: datetime | None = None  # début de la tendance en cours (None : avant l'historique)
+    breakout_high: Decimal | None = None  # seuil d'achat (stratégie cassure)
+    breakout_low: Decimal | None = None  # seuil de vente (stratégie cassure)
 
     def payload(self) -> dict[str, str | None]:
         def text(value: object) -> str | None:
@@ -51,20 +53,31 @@ class MarketSignal:
             "slow_sma": text(self.slow_sma),
             "explanation": self.explanation,
             "since": self.since.isoformat() if self.since else None,
+            "breakout_high": text(self.breakout_high),
+            "breakout_low": text(self.breakout_low),
         }
 
 
 class MarketAgent:
     name = "market"
 
-    def __init__(self, fast: int, slow: int, trend: int | None = None) -> None:
+    def __init__(
+        self,
+        fast: int,
+        slow: int,
+        trend: int | None = None,
+        breakout: tuple[int, int] | None = None,
+    ) -> None:
         if not 1 <= fast < slow:
             raise ValueError("il faut 1 <= fast < slow")
         if trend is not None and trend <= slow:
             raise ValueError("la moyenne de tendance doit être plus longue que la lente")
         self.fast = fast
         self.slow = slow
+        if breakout is not None and not 2 <= breakout[1] <= breakout[0]:
+            raise ValueError("cassure : il faut 2 <= sortie <= entrée")
         self.trend = trend
+        self.breakout = breakout  # (entrée, sortie) en heures : remplace le signal des moyennes
 
     def analyze(
         self, pair: str, view: MarketView, trend_closes: Sequence[Decimal] | None = None
@@ -133,6 +146,9 @@ class MarketAgent:
         else:
             explanation = f"moyennes égales à {last.open_time:%H:%M} UTC ({averages})."
 
+        if self.breakout is not None:
+            return self._breakout(pair, last, trend_closes or closes, fast_value, slow_value)
+
         trend_value = None
         if self.trend is not None and signal == BUY:
             series = list(trend_closes) if trend_closes else closes
@@ -159,4 +175,46 @@ class MarketAgent:
             slow_sma=slow_value,
             explanation=explanation,
             since=since,
+        )
+
+    def _breakout(
+        self,
+        pair: str,
+        last: object,
+        series: Sequence[Decimal],
+        fast_value: Decimal,
+        slow_value: Decimal,
+    ) -> MarketSignal:
+        """Cassure de plage (« Turtle ») : achat quand l'heure clôture au-dessus du plus haut des
+        `entrée` heures précédentes, vente quand elle clôture sous le plus bas des `sortie`
+        heures précédentes. `series` finit par la clôture analysée."""
+        entry, exit_ = self.breakout  # type: ignore[misc]
+        close = series[-1]
+        high = max(series[-entry - 1 : -1]) if len(series) > entry else None
+        low = min(series[-exit_ - 1 : -1]) if len(series) > exit_ else None
+        signal, confidence, since = HOLD, Decimal("0"), None
+        if high is not None and close > high:
+            signal, since = BUY, last.open_time
+            text = f"cassure à la hausse : {close:.2f} au-dessus du plus haut ({high:.2f})."
+        elif low is not None and close < low:
+            signal = SELL
+            text = f"cassure à la baisse : {close:.2f} sous le plus bas ({low:.2f})."
+        elif high is None:
+            text = f"Historique insuffisant : {entry + 1} heures nécessaires pour acheter."
+        else:
+            text = f"dans le canal : achat au-dessus de {high:.2f}, vente sous {low:.2f}."
+        if signal != HOLD:
+            confidence = Decimal("1")
+        return MarketSignal(
+            pair=pair,
+            signal=signal,
+            confidence=confidence,
+            hour=last.open_time,
+            last_close=close,
+            fast_sma=fast_value,
+            slow_sma=slow_value,
+            explanation=text,
+            since=since,
+            breakout_high=high,
+            breakout_low=low,
         )

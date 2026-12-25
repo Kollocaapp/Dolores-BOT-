@@ -209,6 +209,8 @@ const PARAMETER_LABELS: Array<[string, string, string]> = [
   ["param.position_pct", "Taille maximale par position", " % de l'équité"],
   ["param.stop_loss_pct", "Stop-loss", " % sous le prix d'entrée"],
   ["param.daily_loss_pct", "Perte journalière avant pause", " %"],
+  ["param.strategy", "Stratégie", ""],
+  ["param.breakout", "Cassure (achat / vente)", " heures"],
   ["param.sma", "Moyennes mobiles (courte/longue)", " heures"],
   ["param.sma_trend", "Filtre de tendance (achat au-dessus de la moyenne)", " heures"],
   ["param.price_deviation_pct", "Écart toléré entre sources", " %"],

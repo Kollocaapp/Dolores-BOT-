@@ -28,7 +28,32 @@ export const FAR_SPREAD_PCT = 1;
 /** En dessous de cet écart, la moyenne courte est « proche » de croiser la longue. */
 export const NEAR_SPREAD_PCT = 0.15;
 
-export function crossoverState(pair: Pick<CyclePair, "fast_sma" | "slow_sma"> | undefined): CrossoverState {
+type StatePair = Pick<CyclePair, "fast_sma" | "slow_sma"> & Partial<Pick<CyclePair, "last_close" | "breakout_high" | "breakout_low">>;
+
+/** Stratégie « cassure » : distance entre le cours et le plus haut à dépasser pour acheter. */
+function breakoutState(close: number, high: number, low: number | null): CrossoverState {
+  const spread = ((close - high) / high) * 100;
+  const closeness = Math.max(0, Math.min(1, 1 - Math.abs(spread) / FAR_SPREAD_PCT));
+  const fmt = (v: number) => `${v.toLocaleString("fr-FR", { maximumFractionDigits: 0 })}\u00a0€`;
+  const exit = low == null ? "" : ` Vente sous ${fmt(low)}.`;
+  if (spread > 0) {
+    return { spreadPct: spread, side: "above", closeness, headline: "Cassure à la hausse", detail: `Le cours a dépassé son plus haut de 20 jours : le robot achète.${exit}`, tone: "ok" };
+  }
+  const near = -spread < 1;
+  return {
+    spreadPct: spread,
+    side: "below",
+    closeness,
+    headline: near ? "Proche d'un achat" : "En attente d'un achat",
+    detail: `Achat si une heure clôture au-dessus de ${fmt(high)} (plus haut de 20 jours).${exit}`,
+    tone: near ? "warn" : "neutral",
+  };
+}
+
+export function crossoverState(pair: StatePair | undefined): CrossoverState {
+  const close = num(pair?.last_close);
+  const high = num(pair?.breakout_high);
+  if (close != null && high) return breakoutState(close, high, num(pair?.breakout_low));
   const fast = num(pair?.fast_sma);
   const slow = num(pair?.slow_sma);
   if (fast == null || slow == null || slow === 0) {

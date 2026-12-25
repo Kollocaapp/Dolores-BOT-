@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /** Courbe d'équité en aire dégradée. Plusieurs séries possibles, toutes normalisées sur la même échelle. */
 export function AreaChart({
   series,
@@ -10,6 +12,7 @@ export function AreaChart({
   height?: number;
   colors?: string[];
 }) {
+  const uid = useId();
   const width = 600;
   const all = series.flatMap((s) => s.values);
   if (all.length < 2) return <p className="text-sm text-neutral-500">Pas encore assez de points pour tracer la courbe.</p>;
@@ -23,7 +26,7 @@ export function AreaChart({
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={label}>
         <defs>
           {series.map((s, i) => (
-            <linearGradient key={s.name} id={`area-${i}`} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient key={s.name} id={`${uid}-area-${i}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={colors[i % colors.length]} stopOpacity="0.35" />
               <stop offset="100%" stopColor={colors[i % colors.length]} stopOpacity="0" />
             </linearGradient>
@@ -43,8 +46,9 @@ export function AreaChart({
           const color = colors[i % colors.length];
           return (
             <g key={s.name}>
-              <polygon points={area} fill={`url(#area-${i})`} />
-              <polyline points={line} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              <polygon points={area} fill={`url(#${uid}-area-${i})`} className="nx-fade" />
+              <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" pathLength={1} className="nx-draw" style={{ filter: `drop-shadow(0 0 5px ${color}88)` }} />
+              <circle cx={mapped[mapped.length - 1]!.x} cy={mapped[mapped.length - 1]!.y} r="3.5" fill={color} className="nx-fade" />
             </g>
           );
         })}

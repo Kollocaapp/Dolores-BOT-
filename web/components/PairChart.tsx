@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { CandleChart } from "@/components/CandleChart";
 import { changePct, crossoverState } from "@/lib/controlroom";
 import { signedPct } from "@/lib/lab";
@@ -11,7 +12,7 @@ import { formatPrice } from "@/lib/views";
  * Carte d'une crypto, façon « coin chart » : bougies horaires (vertes en hausse, rouges en baisse),
  * les deux moyennes du robot par-dessus, le cours et le signal.
  */
-export function PairChart({ pair, candles, price, cycle }: { pair: string; candles: Candle[]; price: number | null; cycle: CyclePair | undefined }) {
+function PairChartView({ pair, candles, price, cycle }: { pair: string; candles: Candle[]; price: number | null; cycle: CyclePair | undefined }) {
   const closes = candles.map((c) => c.close);
   const change = changePct(closes.slice(-24));
   const up = (change ?? 0) >= 0;
@@ -20,7 +21,7 @@ export function PairChart({ pair, candles, price, cycle }: { pair: string; candl
   const tag = sig === "buy" ? { text: "achat", cls: "bg-emerald-400/15 text-emerald-300" } : sig === "sell" ? { text: "vente", cls: "bg-rose-400/15 text-rose-300" } : state.tone === "warn" ? { text: "proche", cls: "bg-amber-400/15 text-amber-300" } : null;
 
   return (
-    <div className={`rounded-2xl border bg-[#0d0c0b] p-3 ${sig === "buy" ? "border-emerald-400/50 shadow-[0_0_24px_-8px_rgba(52,211,153,0.5)]" : sig === "sell" ? "border-rose-400/40" : "border-white/10"}`}>
+    <div className={`nx-glass rounded-2xl p-3 ${sig === "buy" ? "border-emerald-400/50 shadow-[0_0_24px_-8px_rgba(52,211,153,0.5)]" : sig === "sell" ? "border-rose-400/40" : "border-white/10"}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[0.6rem] font-bold ${pair.startsWith("BTC") ? "bg-amber-400/20 text-amber-300" : "bg-violet-400/20 text-violet-300"}`}>{pair.slice(0, 1)}</span>
@@ -40,3 +41,6 @@ export function PairChart({ pair, candles, price, cycle }: { pair: string; candl
     </div>
   );
 }
+
+/** Mémorisé : l'horloge (1 s) ne redessine pas les bougies si rien n'a changé. */
+export const PairChart = memo(PairChartView);

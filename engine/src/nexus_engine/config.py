@@ -49,6 +49,9 @@ class Settings:
     sma_fast: int = 20
     sma_slow: int = 50
     sma_trend: int = 200
+    strategy: str = "cassure"  # « cassure » (Turtle 20 j) ou « moyennes » (20/50 + filtre)
+    breakout_entry: int = 480
+    breakout_exit: int = 240
     telegram_bot_token: str | None = field(default=None, repr=False)
     telegram_chat_id: str | None = field(default=None, repr=False)
     vapid_private_key: str | None = field(default=None, repr=False)
@@ -145,6 +148,14 @@ class Settings:
         if not panel_url.startswith("https://"):
             raise ConfigError("NEXUS_PANEL_URL doit commencer par https://")
 
+        strategy = environ.get("NEXUS_STRATEGY", "cassure").strip() or "cassure"
+        if strategy not in ("cassure", "moyennes"):
+            raise ConfigError("NEXUS_STRATEGY doit valoir « cassure » ou « moyennes »")
+        breakout_entry = _integer(environ, "NEXUS_BREAKOUT_ENTRY", "480", 2, 2000)
+        breakout_exit = _integer(environ, "NEXUS_BREAKOUT_EXIT", "240", 2, 2000)
+        if breakout_exit > breakout_entry:
+            raise ConfigError("NEXUS_BREAKOUT_EXIT ne doit pas dépasser NEXUS_BREAKOUT_ENTRY")
+
         return cls(
             env=env,
             database_url=database_url,
@@ -164,6 +175,9 @@ class Settings:
             sma_fast=sma_fast,
             sma_slow=sma_slow,
             sma_trend=sma_trend,
+            strategy=strategy,
+            breakout_entry=breakout_entry,
+            breakout_exit=breakout_exit,
             telegram_bot_token=telegram_bot_token,
             telegram_chat_id=telegram_chat_id,
             vapid_private_key=vapid_private_key,

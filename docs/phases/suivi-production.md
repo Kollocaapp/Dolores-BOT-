@@ -85,3 +85,45 @@
 **Nouvelle variante, figée avant lecture de ses résultats** : `sma_20_50_confirme` (20/50 + tendance 200 h + achat confirmé). Au moment d'un croisement l'écart est presque nul ; l'achat n'est pris que si, dans les 24 h qui suivent, l'écart atteint 0,25 %. Seuil et fenêtre posés a priori, jamais ajustés sur le passé. Elle ne pilote aucune décision : le laboratoire la jugera sur la fenêtre de 15 jours, et la promotion reste humaine.
 
 **Non fait volontairement.** Aucun changement de la stratégie réelle, aucune migration, aucun déploiement.
+
+## 22 décembre 2026 — pause silencieuse, habillage du panel
+
+**Constat.** Moteur en pause depuis le 19 décembre 17 h 29 (écart de 1,406 % entre Coinbase et Kraken sur ETH/EUR). Aucun écart enregistré depuis le 20 décembre. Valeur : 975,70 €, aucune position ouverte.
+
+**Défaut.** La pause de 16 h 23 (données obsolètes) annonçait une reprise automatique ; l'écart de prix de 17 h 29 l'a rendue manuelle sans alerte ni ligne au journal. Corrigé : le changement est journalisé et alerté. La règle ne change pas, la relance reste à un administrateur.
+
+**Laboratoire.** Il continue désormais pendant une pause (il ne passe aucun ordre) et s'arrête avec l'arrêt d'urgence.
+
+**Panel.** Bannière de pause ou d'arrêt avec bouton de relance, fond animé, cartes en verre, courbes animées, squelette de chargement, scène des agents chargée en différé (accueil : 229 → 194 kB au premier chargement).
+
+## 22 décembre 2026 — changement de stratégie : cassure sur 20 jours
+
+**Demande.** « Améliore les stratégies. »
+
+**Méthode.** Bougies horaires publiques Binance BTC/EUR et ETH/EUR, 2020 à novembre 2026, moteur de simulation du projet (frais 0,6 %, glissement 0,1 %, position 20 %, stop 5 %). 36 méthodes comparées ; les 4 nouvelles (signaux quotidiens) ont été définies avant de voir les résultats.
+
+| Méthode | Total BTC / ETH | Pire baisse |
+|---|---|---|
+| Ancienne : 20/50 + filtre 200 h | −55 % / −49 % | 56 % / 52 % |
+| Nouvelle : cassure 20 j / 10 j (`turtle_20j`) | +49 % / +77 % | 15 % / 13 % |
+| Acheter et garder (20 %) | +143 % / +179 % | 51 % / 69 % |
+
+`turtle_20j` reste positive avec des frais doublés (+27 % / +49 %) et pour des durées voisines (10 à 40 jours). Sur 2024-2026 : +12 % / +14 %.
+
+**Limites.** Choisie après comparaison de 36 méthodes (biais de sélection) ; `turtle_55j` et des méthodes quotidiennes font aussi bien ou mieux, mais avec une baisse plus forte. Données Binance, le moteur utilise Coinbase. Le passé ne garantit rien, et acheter et garder a rapporté davantage, avec bien plus de risque. Peu d'ordres : environ 4 à 5 allers-retours par an et par paire.
+
+**Réglage.** `NEXUS_STRATEGY=cassure` (défaut) ; `moyennes` rétablit l'ancienne.
+
+## 25 décembre 2026 — idée « chaîne de Markov » (vidéo), testée et écartée
+
+4 états (monte, baisse, stagne, explose), probabilité de l'état suivant comptée sur le passé ; règles figées avant les résultats, mêmes données 2020-2026 et mêmes frais.
+
+| Méthode | BTC | ETH |
+|---|---|---|
+| `turtle_20j` | +49 % | +77 % |
+| Markov horaire, seuil 80 % | −96 % | −95 % |
+| Markov quotidien, seuil 80 % | aucun trade | aucun trade |
+| Markov quotidien, seuil 60 % / 40 % | 0 % / −6 % | −15 % / −21 % |
+| `turtle_20j` + filtre Markov | +31 % | +59 % |
+
+Non retenue. Le moteur n'est pas modifié. Il s'agit d'une version simple de l'idée, pas du code du créateur, qui n'est pas public.

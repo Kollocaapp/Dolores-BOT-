@@ -126,6 +126,8 @@ def engine_parameters(settings: Settings) -> dict[str, str]:
         "param.daily_loss_pct": str(settings.daily_loss_pct),
         "param.sma": f"{settings.sma_fast}/{settings.sma_slow}",
         "param.sma_trend": str(settings.sma_trend),
+        "param.strategy": settings.strategy,
+        "param.breakout": f"{settings.breakout_entry}/{settings.breakout_exit}",
         "param.price_deviation_pct": str(settings.price_deviation_pct),
     }
 
@@ -191,6 +193,9 @@ def _build_engine(settings: Settings):  # pragma: no cover - assemblage, testé 
         fast=settings.sma_fast,
         slow=settings.sma_slow,
         trend=settings.sma_trend,
+        breakout=(settings.breakout_entry, settings.breakout_exit)
+        if settings.strategy == "cassure"
+        else None,
         daily_loss_pct=settings.daily_loss_pct,
         trading_allowed=control.trading_allowed,
     )

@@ -17,7 +17,7 @@ export const AGENTS: Record<string, { label: string; role: string; detail: strin
     label: "Stratégie",
     role: "Compare les méthodes",
     detail:
-      "Chaque heure, il compare le champion (moyennes 20/50 + filtre de tendance 200 h) à d'autres méthodes sur les mêmes données. Il classe, il ne décide pas.",
+      "Chaque heure, il compare le champion (cassure du plus haut de 20 jours) à d'autres méthodes sur les mêmes données. Il classe, il ne décide pas.",
   },
   buy: {
     label: "Achat",
@@ -55,7 +55,7 @@ export const GLOSSARY = {
     "Aucun argent réel. Les prix sont réels, les ordres sont fictifs, exécutés avec de vrais frais pour que le résultat reste honnête.",
   equity: "Valeur totale du portefeuille fictif : l'argent disponible plus la valeur des positions ouvertes.",
   cycle: "Une passe complète du robot : lecture des prix, analyse, décisions. Environ toutes les minutes.",
-  champion: "La méthode qui pilote réellement les portefeuilles fictifs aujourd'hui : moyennes mobiles 20/50 heures, achat seulement si le prix est au-dessus de sa moyenne de 200 heures.",
+  champion: "La méthode qui pilote réellement les portefeuilles fictifs aujourd'hui : achat quand une heure clôture au-dessus du plus haut des 20 derniers jours, vente sous le plus bas des 10 derniers jours (stop-loss de 5 % en plus).",
   in_sample: "Rendement moyen par tranche de 30 jours sur la période d'apprentissage (de -180 à -90 jours).",
   out_of_sample:
     "Rendement moyen par tranche de 30 jours sur les 90 derniers jours, que la méthode n'a jamais « vus » pendant son réglage. C'est la mesure qui compte.",

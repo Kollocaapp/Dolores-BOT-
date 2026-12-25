@@ -135,11 +135,12 @@ def test_achat_confirme_ne_vend_qu_au_croisement_inverse_et_n_achete_pas_en_posi
 
 
 def test_le_champion_du_laboratoire_est_la_strategie_reellement_utilisee():
-    # Le moteur applique le filtre de tendance (NEXUS_SMA_TREND, 200 par défaut) : le champion
-    # du laboratoire doit être cette variante, sinon le classement compare le mauvais robot.
+    # Le champion doit être la méthode par défaut du moteur, sinon le classement compare
+    # le mauvais robot.
     from nexus_engine.config import Settings
     from nexus_engine.lab.variants import BY_ID, CHAMPION_ID
 
     champion = BY_ID[CHAMPION_ID]
-    live = {"fast": Settings.sma_fast, "slow": Settings.sma_slow, "trend": Settings.sma_trend}
+    assert Settings.strategy == "cassure"
+    live = {"entry": Settings.breakout_entry, "exit": Settings.breakout_exit}
     assert champion.params == live
