@@ -352,3 +352,14 @@ def test_cassure_achete_au_dessus_du_plus_haut_et_vend_sous_le_plus_bas():
     assert inside.signal == HOLD and inside.breakout_high == Decimal("100")
     short = agent.analyze("BTC/EUR", view, [Decimal("100")] * 3 + [Decimal("200")])
     assert short.signal == HOLD  # pas assez d'historique : jamais d'achat
+
+
+def test_heure_calme_retenue_heure_en_cours_ou_trouee_ecartee():
+    def minutes(missing, hours=1):
+        return [candle(i, interval_s=60) for i in range(60 * hours) if i not in missing]
+
+    calm = build_view(minutes({0, 7, 31, 59, 60, 119}, hours=2))
+    assert [h.open_time for h in calm.hours] == [T0]  # la 2e heure attend encore sa fin
+    assert T0 in calm.hour_open
+    assert build_view(minutes(set(range(10, 30)))).hours == []  # panne : 40 minutes
+    assert build_view(minutes(set(range(50, 60)), hours=2)).hours[0].open_time != T0

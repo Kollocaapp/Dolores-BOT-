@@ -332,13 +332,16 @@ class NexusCore:
             return []
         if self.breakout is None or not view.hours:
             return [c.close for c in rows]
-        first = view.hours[0].open_time
-        older = [c for c in rows if c.open_time < first]
-        recent = [h.close for h in view.hours]
-        if not older or older[-1].open_time < first - HOUR:
-            log.warning("historique horaire en retard", extra={"fields": {"pair": pair}})
-            return recent  # trop court pour le canal : aucun achat
-        return [c.close for c in older] + recent
+        # Bougies horaires de la table, complétées par les heures reconstruites des minutes
+        # (plus récentes). La série s'arrête à l'heure analysée.
+        last = view.hours[-1].open_time
+        series = {c.open_time: c.close for c in rows if c.open_time <= last}
+        series.update({h.open_time: h.close for h in view.hours})
+        window = [t for t in series if t > last - (needed + 1) * HOUR]
+        if len(window) < needed * 0.97:
+            log.warning("historique horaire incomplet", extra={"fields": {"pair": pair}})
+            return [h.close for h in view.hours]  # trop court pour le canal : aucun achat
+        return [series[t] for t in sorted(series)]
 
     # --- utilitaires ----------------------------------------------------------------------
 

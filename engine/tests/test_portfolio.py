@@ -125,15 +125,14 @@ def test_equity_values_positions_at_last_price():
         equity_of(D("800"), [position], {})
 
 
-def test_aggregate_hours_need_sixty_minutes_and_correct_open():
+def test_aggregate_hours_and_open_price():
     complete = flat_hours([100])
     view = build_view(complete)
     assert len(view.hours) == 1
     assert view.hour_open[T0] == D("100")
 
-    partial = [c for c in complete if c.open_time != T0]  # première minute manquante
+    partial = [c for c in complete if c.open_time >= T0 + timedelta(minutes=5)]
     view = build_view(partial)
-    assert view.hours == []
     assert T0 not in view.hour_open  # pas de prix d'ouverture fiable
 
 
@@ -259,13 +258,14 @@ def test_pending_buy_cancelled_when_open_price_missing_for_an_hour():
     store = FakeStore()
     values = [100] * 10 + [110] * 5
     candles = flat_hours(values)
-    candles = [c for c in candles if c.open_time != T0 + timedelta(hours=11)]  # 1re minute absente
+    gap = {T0 + timedelta(hours=11, minutes=m) for m in range(5)}  # ouverture absente
+    candles = [c for c in candles if c.open_time not in gap]
     store.candles = candles
     trader = trader_for(store)
     trader.step(T0 + timedelta(hours=11, minutes=1))  # décision
     assert len(store.orders) == 1
     trader.step(T0 + timedelta(hours=12, minutes=0))  # l'heure 11 est passée sans prix fiable
-    (order,) = store.orders.values()
+    order = min(store.orders.values(), key=lambda o: o.decided_at)
     assert order.status == CANCELLED
     assert "prix d'ouverture indisponible" in order.reason
     assert store.positions == []

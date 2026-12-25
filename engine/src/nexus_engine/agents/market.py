@@ -86,7 +86,7 @@ class MarketAgent:
         tendance ; à défaut, les heures reconstruites à partir des minutes."""
         hours = view.hours
         needed = self.slow + 1
-        if len(hours) < needed:
+        if len(hours) < (1 if self.breakout else needed):
             return MarketSignal(
                 pair=pair,
                 signal=HOLD,
@@ -102,6 +102,16 @@ class MarketAgent:
             )
 
         closes = [h.close for h in hours]
+        if self.breakout is not None:
+            # Les moyennes ne servent ici qu'à l'affichage : absentes si les minutes manquent.
+            averages = SmaCrossover(closes, fast=self.fast, slow=self.slow)
+            return self._breakout(
+                pair,
+                last=hours[-1],
+                series=trend_closes or closes,
+                fast_value=averages.fast[-1],
+                slow_value=averages.slow[-1],
+            )
         strategy = SmaCrossover(closes, fast=self.fast, slow=self.slow)
         index = len(closes) - 1
         crossing = strategy.signal(index, False)  # croisement pendant cette heure-ci ?
@@ -146,9 +156,6 @@ class MarketAgent:
         else:
             explanation = f"moyennes égales à {last.open_time:%H:%M} UTC ({averages})."
 
-        if self.breakout is not None:
-            return self._breakout(pair, last, trend_closes or closes, fast_value, slow_value)
-
         trend_value = None
         if self.trend is not None and signal == BUY:
             series = list(trend_closes) if trend_closes else closes
@@ -182,8 +189,8 @@ class MarketAgent:
         pair: str,
         last: object,
         series: Sequence[Decimal],
-        fast_value: Decimal,
-        slow_value: Decimal,
+        fast_value: Decimal | None,
+        slow_value: Decimal | None,
     ) -> MarketSignal:
         """Cassure de plage (« Turtle ») : achat quand l'heure clôture au-dessus du plus haut des
         `entrée` heures précédentes, vente quand elle clôture sous le plus bas des `sortie`
