@@ -127,3 +127,7 @@
 | `turtle_20j` + filtre Markov | +31 % | +59 % |
 
 Non retenue. Le moteur n'est pas modifié. Il s'agit d'une version simple de l'idée, pas du code du créateur, qui n'est pas public.
+
+## 25 décembre 2026 — le moteur ne voyait qu'une partie des heures
+
+Une heure n'était retenue que si ses 60 minutes avaient des échanges ; Coinbase n'envoie rien pour une minute calme. Sur 52 h : 31 heures retenues sur BTC, 16 sur ETH, alors que 51 étaient exigées : souvent aucune décision, avec l'ancienne stratégie comme avec la nouvelle. Désormais : heure terminée, au moins 45 minutes dont une dans les 5 dernières (52 et 49 sur 52) ; en cassure, les trous sont comblés par les bougies horaires officielles.

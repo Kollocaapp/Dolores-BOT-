@@ -1,16 +1,16 @@
 """Agrégation des bougies d'une minute en bougies d'une heure.
 
 Le moteur décide sur les bougies d'une heure (comme le backtest) mais reçoit les cours
-minute par minute. Une heure n'est « complète » que si ses 60 minutes sont présentes.
-Le prix d'ouverture d'une heure est celui de sa première minute, et seulement si cette
-minute est bien la première de l'heure.
+minute par minute. Une minute sans échange n'est pas envoyée par la source : une heure est
+retenue si elle est terminée, avec au moins 45 minutes dont une dans les 5 dernières.
+Le prix d'ouverture est celui du premier échange, s'il a lieu dans les 5 premières minutes.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from nexus_engine.market.models import Candle
@@ -32,6 +32,18 @@ def floor_minute(moment: datetime) -> datetime:
     return moment.replace(second=0, microsecond=0)
 
 
+OPEN_TOLERANCE = timedelta(minutes=5)
+MIN_MINUTES = 45  # en dessous, c'est une panne de collecte, pas une heure calme
+
+
+def _complete(start: datetime, group: list[Candle], *, last_hour: bool) -> bool:
+    """Heure terminée et assez couverte pour que sa clôture soit fiable."""
+    tail = group[-1].open_time - start
+    if last_hour and tail < timedelta(minutes=59):
+        return False  # peut-être encore en cours : on attend la minute suivante
+    return len(group) >= MIN_MINUTES and tail >= timedelta(minutes=55)
+
+
 def build_view(minutes: Sequence[Candle]) -> MarketView:
     ordered = sorted(minutes, key=lambda c: c.open_time)
     groups: dict[datetime, list[Candle]] = {}
@@ -41,9 +53,11 @@ def build_view(minutes: Sequence[Candle]) -> MarketView:
     hour_open: dict[datetime, Decimal] = {}
     hours: list[Candle] = []
     for start, group in sorted(groups.items()):
-        if group[0].open_time == start:
+        # Une minute sans échange n'est pas envoyée par la source : l'ouverture est le premier
+        # échange de l'heure, s'il arrive dans les premières minutes.
+        if group[0].open_time < start + OPEN_TOLERANCE:
             hour_open[start] = group[0].open
-        if len(group) == 60:
+        if _complete(start, group, last_hour=start == floor_hour(ordered[-1].open_time)):
             hours.append(
                 Candle(
                     source=group[0].source,
