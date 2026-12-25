@@ -113,3 +113,17 @@
 **Limites.** Choisie après comparaison de 36 méthodes (biais de sélection) ; `turtle_55j` et des méthodes quotidiennes font aussi bien ou mieux, mais avec une baisse plus forte. Données Binance, le moteur utilise Coinbase. Le passé ne garantit rien, et acheter et garder a rapporté davantage, avec bien plus de risque. Peu d'ordres : environ 4 à 5 allers-retours par an et par paire.
 
 **Réglage.** `NEXUS_STRATEGY=cassure` (défaut) ; `moyennes` rétablit l'ancienne.
+
+## 25 décembre 2026 — idée « chaîne de Markov » (vidéo), testée et écartée
+
+4 états (monte, baisse, stagne, explose), probabilité de l'état suivant comptée sur le passé ; règles figées avant les résultats, mêmes données 2020-2026 et mêmes frais.
+
+| Méthode | BTC | ETH |
+|---|---|---|
+| `turtle_20j` | +49 % | +77 % |
+| Markov horaire, seuil 80 % | −96 % | −95 % |
+| Markov quotidien, seuil 80 % | aucun trade | aucun trade |
+| Markov quotidien, seuil 60 % / 40 % | 0 % / −6 % | −15 % / −21 % |
+| `turtle_20j` + filtre Markov | +31 % | +59 % |
+
+Non retenue. Le moteur n'est pas modifié. Il s'agit d'une version simple de l'idée, pas du code du créateur, qui n'est pas public.
